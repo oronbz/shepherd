@@ -10,6 +10,7 @@ enum Avatar: String, CaseIterable, Sendable {
     case unicorn
     case squishy
     case butterStick = "butter-stick"
+    case bobaBuddy = "boba-buddy"
 
     static let standard = Avatar.ram
 

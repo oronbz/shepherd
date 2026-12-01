@@ -112,18 +112,21 @@ struct CompanionMenuTests {
 
         let items = try harness.avatarItems()
 
-        #expect(items.map(\.title) == ["Ram", "Block", "Soft Spark", "Catpuccino", "Unicorn", "Squishy", "Butter Stick"])
-        #expect(items.map(\.state) == [.on, .off, .off, .off, .off, .off, .off])
+        #expect(items.map(\.title) == ["Ram", "Block", "Soft Spark", "Catpuccino", "Unicorn", "Squishy", "Butter Stick", "Boba Buddy"])
+        #expect(items.first?.state == .on)
+        #expect(items.dropFirst().allSatisfy { $0.state == .off })
     }
 
-    @Test func choosingAnAvatarSwapsHimAndIsRemembered() throws {
+    @Test(arguments: [Avatar.softSpark, .bobaBuddy])
+    func choosingAnAvatarSwapsHimAndIsRemembered(_ avatar: Avatar) throws {
         let harness = try Harness()
+        let name = try AnimationCatalog.bundled(avatar).name
 
-        try harness.chooseAvatar("Soft Spark")
+        try harness.chooseAvatar(name)
 
-        #expect(harness.chosenAvatars == [.softSpark])
-        #expect(try harness.avatarItems().map(\.state) == [.off, .off, .on, .off, .off, .off, .off])
-        #expect(AvatarPreferenceStore(defaults: harness.defaults).avatar == .softSpark)
+        #expect(harness.chosenAvatars == [avatar])
+        #expect(try harness.avatarItems().map(\.state) == Avatar.allCases.map { $0 == avatar ? .on : .off })
+        #expect(AvatarPreferenceStore(defaults: harness.defaults).avatar == avatar)
     }
 
     @Test func disconnectAndConnectSwapPlaces() throws {

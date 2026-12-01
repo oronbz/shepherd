@@ -1,0 +1,350 @@
+{
+  "version": 2,
+  "id": "boba-buddy",
+  "name": "Boba Buddy",
+  "cell": {
+    "width": 128,
+    "height": 128
+  },
+  "anchor": {
+    "x": 64,
+    "y": 112
+  },
+  "desktopScale": 1,
+  "animations": {
+    "idle": {
+      "strip": "idle.png",
+      "frameCount": 15,
+      "playback": "loop",
+      "frames": [
+        {
+          "index": 0,
+          "durationMs": 250
+        },
+        {
+          "index": 1,
+          "durationMs": 250
+        },
+        {
+          "index": 2,
+          "durationMs": 250
+        },
+        {
+          "index": 3,
+          "durationMs": 250
+        },
+        {
+          "index": 4,
+          "durationMs": 250
+        },
+        {
+          "index": 3,
+          "durationMs": 250
+        },
+        {
+          "index": 5,
+          "durationMs": 250
+        },
+        {
+          "index": 6,
+          "durationMs": 250
+        },
+        {
+          "index": 7,
+          "durationMs": 250
+        },
+        {
+          "index": 8,
+          "durationMs": 250
+        },
+        {
+          "index": 9,
+          "durationMs": 250
+        },
+        {
+          "index": 10,
+          "durationMs": 130
+        },
+        {
+          "index": 11,
+          "durationMs": 250
+        },
+        {
+          "index": 12,
+          "durationMs": 250
+        },
+        {
+          "index": 13,
+          "durationMs": 250
+        },
+        {
+          "index": 14,
+          "durationMs": 250
+        }
+      ]
+    },
+    "working": {
+      "strip": "working.png",
+      "frameCount": 16,
+      "playback": "loop",
+      "frames": [
+        {
+          "index": 0,
+          "durationMs": 120
+        },
+        {
+          "index": 1,
+          "durationMs": 120
+        },
+        {
+          "index": 2,
+          "durationMs": 120
+        },
+        {
+          "index": 3,
+          "durationMs": 120
+        },
+        {
+          "index": 4,
+          "durationMs": 120
+        },
+        {
+          "index": 5,
+          "durationMs": 120
+        },
+        {
+          "index": 6,
+          "durationMs": 120
+        },
+        {
+          "index": 7,
+          "durationMs": 120
+        },
+        {
+          "index": 8,
+          "durationMs": 120
+        },
+        {
+          "index": 9,
+          "durationMs": 120
+        },
+        {
+          "index": 10,
+          "durationMs": 120
+        },
+        {
+          "index": 11,
+          "durationMs": 120
+        },
+        {
+          "index": 12,
+          "durationMs": 120
+        },
+        {
+          "index": 13,
+          "durationMs": 120
+        },
+        {
+          "index": 14,
+          "durationMs": 120
+        },
+        {
+          "index": 15,
+          "durationMs": 120
+        }
+      ]
+    },
+    "finished": {
+      "strip": "finished.png",
+      "frameCount": 8,
+      "playback": "once",
+      "frames": [
+        {
+          "index": 0,
+          "durationMs": 100
+        },
+        {
+          "index": 1,
+          "durationMs": 100
+        },
+        {
+          "index": 2,
+          "durationMs": 80
+        },
+        {
+          "index": 3,
+          "durationMs": 90
+        },
+        {
+          "index": 4,
+          "durationMs": 120
+        },
+        {
+          "index": 3,
+          "durationMs": 90
+        },
+        {
+          "index": 2,
+          "durationMs": 80
+        },
+        {
+          "index": 5,
+          "durationMs": 100
+        },
+        {
+          "index": 6,
+          "durationMs": 150
+        },
+        {
+          "index": 7,
+          "durationMs": 420
+        }
+      ]
+    },
+    "needs-you": {
+      "strip": "needs-you.png",
+      "frameCount": 4,
+      "playback": "hold",
+      "frames": [
+        {
+          "index": 0,
+          "durationMs": 100
+        },
+        {
+          "index": 1,
+          "durationMs": 100
+        },
+        {
+          "index": 2,
+          "durationMs": 100
+        },
+        {
+          "index": 1,
+          "durationMs": 100
+        },
+        {
+          "index": 0,
+          "durationMs": 100
+        },
+        {
+          "index": 1,
+          "durationMs": 100
+        },
+        {
+          "index": 2,
+          "durationMs": 100
+        },
+        {
+          "index": 1,
+          "durationMs": 100
+        },
+        {
+          "index": 0,
+          "durationMs": 100
+        },
+        {
+          "index": 1,
+          "durationMs": 100
+        },
+        {
+          "index": 2,
+          "durationMs": 100
+        },
+        {
+          "index": 1,
+          "durationMs": 100
+        },
+        {
+          "index": 3,
+          "durationMs": 700
+        }
+      ]
+    },
+    "resting": {
+      "strip": "resting.png",
+      "frameCount": 6,
+      "playback": "hold",
+      "frames": [
+        {
+          "index": 0,
+          "durationMs": 160
+        },
+        {
+          "index": 1,
+          "durationMs": 160
+        },
+        {
+          "index": 2,
+          "durationMs": 160
+        },
+        {
+          "index": 3,
+          "durationMs": 160
+        },
+        {
+          "index": 4,
+          "durationMs": 160
+        },
+        {
+          "index": 5,
+          "durationMs": 160
+        }
+      ]
+    },
+    "hover": {
+      "strip": "hover.png",
+      "frameCount": 11,
+      "playback": "loop",
+      "frames": [
+        {
+          "index": 0,
+          "durationMs": 120
+        },
+        {
+          "index": 1,
+          "durationMs": 120
+        },
+        {
+          "index": 2,
+          "durationMs": 120
+        },
+        {
+          "index": 3,
+          "durationMs": 120
+        },
+        {
+          "index": 4,
+          "durationMs": 120
+        },
+        {
+          "index": 1,
+          "durationMs": 120
+        },
+        {
+          "index": 5,
+          "durationMs": 120
+        },
+        {
+          "index": 6,
+          "durationMs": 120
+        },
+        {
+          "index": 7,
+          "durationMs": 120
+        },
+        {
+          "index": 8,
+          "durationMs": 120
+        },
+        {
+          "index": 9,
+          "durationMs": 120
+        },
+        {
+          "index": 10,
+          "durationMs": 120
+        }
+      ]
+    }
+  }
+}

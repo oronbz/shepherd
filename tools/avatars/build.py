@@ -14,6 +14,7 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, str(Path(__file__).parent))
 
 import block
+import boba_buddy
 import butter_stick
 import catpuccino
 import ram
@@ -22,7 +23,7 @@ import squishy
 import unicorn
 from ink import CELL, GROUND
 
-AVATARS = (ram, block, soft_spark, catpuccino, unicorn, squishy, butter_stick)
+AVATARS = (ram, block, soft_spark, catpuccino, unicorn, squishy, butter_stick, boba_buddy)
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'assets' / 'avatars'
 PAPER = (237, 235, 231, 255)
