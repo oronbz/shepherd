@@ -36,7 +36,7 @@ final class SpriteView: NSView {
               let cell = avatar.frame(presentation.frameID, of: presentation.animation)
         else { return }
 
-        context.interpolationQuality = .none
+        context.interpolationQuality = avatar.catalog.rasterScale > 1 ? .high : .none
         context.draw(cell, in: bounds)
     }
 

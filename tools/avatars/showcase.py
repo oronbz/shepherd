@@ -22,7 +22,7 @@ LINGER_MS = 900
 def frames(pack, reaction):
     animation = pack['animations'][reaction]
     strip = Image.open(OUT / pack['id'] / animation['strip']).convert('RGBA')
-    cell = pack['cell']['width']
+    cell = pack['cell']['width'] * pack.get('pixelScale', 1)
     cells = [strip.crop((i * cell, 0, (i + 1) * cell, cell)) for i in range(animation['frameCount'])]
     played = [(cells[f['index']], f['durationMs']) for f in animation['frames']]
     if animation['playback'] != 'loop':

@@ -17,13 +17,14 @@ import block
 import boba_buddy
 import butter_stick
 import catpuccino
+import gopher
 import ram
 import soft_spark
 import squishy
 import unicorn
 from ink import CELL, GROUND
 
-AVATARS = (ram, block, soft_spark, catpuccino, unicorn, squishy, butter_stick, boba_buddy)
+AVATARS = (ram, block, soft_spark, catpuccino, unicorn, squishy, butter_stick, boba_buddy, gopher)
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / 'assets' / 'avatars'
 PAPER = (237, 235, 231, 255)
@@ -40,7 +41,9 @@ def grounded(frame, shift):
 
 
 def build(avatar):
-    shift = GROUND - avatar.render(avatar.NEUTRAL, seed(avatar, avatar.NEUTRAL)).getbbox()[3]
+    pixel_scale = getattr(avatar, 'PIXEL_SCALE', 1)
+    cell, ground = CELL * pixel_scale, GROUND * pixel_scale
+    shift = ground - avatar.render(avatar.NEUTRAL, seed(avatar, avatar.NEUTRAL)).getbbox()[3]
     directory = OUT / avatar.ID
     directory.mkdir(parents=True, exist_ok=True)
     animations = {}
@@ -50,11 +53,12 @@ def build(avatar):
         for pose, _ in steps:
             if pose not in poses:
                 poses.append(pose)
-        strip = Image.new('RGBA', (CELL * len(poses), CELL), (0, 0, 0, 0))
+        strip = Image.new('RGBA', (cell * len(poses), cell), (0, 0, 0, 0))
         for index, pose in enumerate(poses):
             frame = avatar.render(pose, seed(avatar, pose))
-            settle = shift if pose['lift'] else GROUND - frame.getbbox()[3]
-            strip.paste(grounded(frame, settle), (index * CELL, 0))
+            assert frame.size == (cell, cell), f'{avatar.ID}: unexpected frame size {frame.size}'
+            settle = shift if pose['lift'] else ground - frame.getbbox()[3]
+            strip.paste(grounded(frame, settle), (index * cell, 0))
         file = f'{name}.png'
         strip.save(directory / file, optimize=True)
         strips[name] = strip
@@ -73,12 +77,15 @@ def build(avatar):
         'desktopScale': 1,
         'animations': animations,
     }
+    if pixel_scale != 1:
+        manifest['pixelScale'] = pixel_scale
     (directory / 'avatar.json').write_text(json.dumps(manifest, indent=2) + '\n')
     return strips
 
 
 def contact_sheet(all_strips, path):
-    rows = [(avatar, name, strip) for avatar, strips in all_strips for name, strip in strips.items()]
+    rows = [(avatar, name, strip.resize((strip.width // getattr(avatar, 'PIXEL_SCALE', 1), CELL), Image.Resampling.LANCZOS))
+            for avatar, strips in all_strips for name, strip in strips.items()]
     width = max(strip.width for _, _, strip in rows)
     sheet = Image.new('RGBA', (width, CELL * len(rows)), PAPER)
     draw = ImageDraw.Draw(sheet)
@@ -98,7 +105,8 @@ def main():
     if args.contact_sheet:
         contact_sheet(built, args.contact_sheet)
     for avatar, strips in built:
-        print(f'Built {avatar.ID}: ' + ', '.join(f'{n} ({s.width // CELL})' for n, s in strips.items()))
+        cell = CELL * getattr(avatar, 'PIXEL_SCALE', 1)
+        print(f'Built {avatar.ID}: ' + ', '.join(f'{n} ({s.width // cell})' for n, s in strips.items()))
 
 
 if __name__ == '__main__':

@@ -11,6 +11,7 @@ enum Avatar: String, CaseIterable, Sendable {
     case squishy
     case butterStick = "butter-stick"
     case bobaBuddy = "boba-buddy"
+    case gopher
 
     static let standard = Avatar.ram
 
@@ -28,8 +29,8 @@ struct CompanionAvatar {
             guard let strip = strips[animation] else {
                 throw AnimationCatalog.Failure.missingResource(definition.strip)
             }
-            guard strip.width == definition.frameCount * catalog.cell.width,
-                  strip.height == catalog.cell.height
+            guard strip.width == definition.frameCount * catalog.cell.width * catalog.rasterScale,
+                  strip.height == catalog.cell.height * catalog.rasterScale
             else { throw AnimationCatalog.Failure.stripSizeMismatch(definition.strip) }
         }
         self.avatar = avatar
@@ -56,7 +57,9 @@ struct CompanionAvatar {
     func frame(_ index: Int, of animation: CompanionAnimation) -> CGImage? {
         guard let strip = strips[animation] else { return nil }
         let cell = catalog.cell
-        return strip.cropping(to: CGRect(x: index * cell.width, y: 0, width: cell.width, height: cell.height))
+        let width = cell.width * catalog.rasterScale
+        let height = cell.height * catalog.rasterScale
+        return strip.cropping(to: CGRect(x: index * width, y: 0, width: width, height: height))
     }
 
     private static func loadStrip(_ file: String, in directory: String) throws -> CGImage {

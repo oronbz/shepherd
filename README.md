@@ -9,6 +9,7 @@
   <img src="docs/images/avatars/squishy/idle.png" width="96" height="96" alt="Squishy">
   <img src="docs/images/avatars/butter-stick/idle.png" width="96" height="96" alt="Butter Stick">
   <img src="docs/images/avatars/boba-buddy/idle.png" width="96" height="96" alt="Boba Buddy">
+  <img src="docs/images/avatars/gopher/idle.png" width="96" height="96" alt="Gopher">
 </p>
 
 <p align="center"><a href="assets/avatars/README.md#reactions">Meet the flock and every reaction</a></p>
@@ -27,7 +28,7 @@ an agent waits for you. Turned on from his menu, the hop and the wave each
 throw a short burst of sparkles around him so they catch your eye from across
 the screen. Clicking him takes you to the Herdr pane behind his
 reaction and brings its Ghostty terminal forward. His right-click menu holds
-his only controls: pick his avatar (Ram, Block, Soft Spark, Catpuccino, Unicorn, Squishy, Butter Stick or Boba Buddy), turn
+his only controls: pick his avatar (Ram, Block, Soft Spark, Catpuccino, Unicorn, Squishy, Butter Stick, Boba Buddy or Gopher), turn
 his sparkles on or off (off by default), connect to or disconnect from Herdr, and quit. He never starts at login: installing the
 plugin, its startup hook or its `Connect Shepherd` action starts him, or you
 launch him by hand.
@@ -108,6 +109,9 @@ his menu's avatar, sparkles, connect, disconnect and quit controls. `tools/test-
 runs the plugin's Homebrew build step against a fake `brew`. Checks the issues
 ask for that no test can reach are listed in
 [manual verification](docs/manual-verification.md).
+
+Gopher adapts [Renee French’s Go Gopher](https://go.dev/doc/gopher/README); see the
+[artwork credit and license](assets/avatars/gopher/ATTRIBUTION.md).
 
 ## Project docs
 

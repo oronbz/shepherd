@@ -53,6 +53,7 @@ struct AnimationCatalog: Decodable, Sendable {
         case invalidDuration(animation: String, durationMs: Int)
         case unreadableStrip(String)
         case stripSizeMismatch(String)
+        case invalidPixelScale(Int)
     }
 
     let version: Int
@@ -61,6 +62,7 @@ struct AnimationCatalog: Decodable, Sendable {
     let cell: Cell
     let anchor: Anchor
     let desktopScale: Int?
+    private let pixelScale: Int?
     let animations: [String: Animation]
 
     init(json: Data) throws {
@@ -92,7 +94,11 @@ struct AnimationCatalog: Decodable, Sendable {
         CGSize(width: cell.width * (desktopScale ?? 1), height: cell.height * (desktopScale ?? 1))
     }
 
+    /// Pixel density is independent of the companion's size and screen placement.
+    var rasterScale: Int { pixelScale ?? 1 }
+
     private func validate() throws {
+        guard rasterScale > 0 else { throw Failure.invalidPixelScale(rasterScale) }
         for (name, animation) in animations {
             guard !animation.steps.isEmpty, animation.frameCount > 0 else { throw Failure.emptyAnimation(name) }
             for step in animation.steps {

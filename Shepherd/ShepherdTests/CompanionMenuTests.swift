@@ -112,12 +112,12 @@ struct CompanionMenuTests {
 
         let items = try harness.avatarItems()
 
-        #expect(items.map(\.title) == ["Ram", "Block", "Soft Spark", "Catpuccino", "Unicorn", "Squishy", "Butter Stick", "Boba Buddy"])
+        #expect(items.map(\.title) == ["Ram", "Block", "Soft Spark", "Catpuccino", "Unicorn", "Squishy", "Butter Stick", "Boba Buddy", "Gopher"])
         #expect(items.first?.state == .on)
         #expect(items.dropFirst().allSatisfy { $0.state == .off })
     }
 
-    @Test(arguments: [Avatar.softSpark, .bobaBuddy])
+    @Test(arguments: [Avatar.softSpark, .bobaBuddy, .gopher])
     func choosingAnAvatarSwapsHimAndIsRemembered(_ avatar: Avatar) throws {
         let harness = try Harness()
         let name = try AnimationCatalog.bundled(avatar).name

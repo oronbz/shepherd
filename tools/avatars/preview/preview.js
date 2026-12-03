@@ -2,9 +2,9 @@ export {};
 
 /** @typedef {'idle'|'working'|'finished'|'needs-you'|'resting'|'hover'} Reaction */
 /** @typedef {{strip: string, frameCount: number, playback: 'loop'|'once'|'hold', frames: {index: number, durationMs: number}[]}} Animation */
-/** @typedef {{id: string, name: string, cell: {width: number, height: number}, animations: Record<Reaction, Animation>}} Avatar */
+/** @typedef {{id: string, name: string, cell: {width: number, height: number}, pixelScale?: number, animations: Record<Reaction, Animation>}} Avatar */
 
-const AVATARS = ['ram', 'block', 'soft-spark', 'catpuccino', 'unicorn', 'squishy', 'butter-stick', 'boba-buddy'];
+const AVATARS = ['ram', 'block', 'soft-spark', 'catpuccino', 'unicorn', 'squishy', 'butter-stick', 'boba-buddy', 'gopher'];
 const ROOT = '../../../assets/avatars/';
 
 const labels = {
@@ -48,7 +48,8 @@ async function load(id) {
     const image = new Image();
     image.src = new URL(`${ROOT}${id}/${animation.strip}`, location.href).href;
     await image.decode();
-    if (image.width !== animation.frameCount * avatar.cell.width || image.height !== avatar.cell.height) {
+    const density = avatar.pixelScale ?? 1;
+    if (image.width !== animation.frameCount * avatar.cell.width * density || image.height !== avatar.cell.height * density) {
       throw new Error(`${id}/${animation.strip} does not match its frame count.`);
     }
     strips[key] = image;
@@ -103,10 +104,18 @@ try {
       time -= frame.durationMs;
     }
     const { width, height } = map.cell;
+    const density = map.pixelScale ?? 1;
     contexts.forEach((context, index) => {
-      context.imageSmoothingEnabled = false;
+      if (canvases[index].width !== width * density || canvases[index].height !== height * density) {
+        canvases[index].width = width * density;
+        canvases[index].height = height * density;
+      }
+      canvases[index].style.width = `${width * Number(scale.value)}px`;
+      canvases[index].style.height = `${height * Number(scale.value)}px`;
+      context.imageSmoothingEnabled = density > 1;
       context.clearRect(0, 0, canvases[index].width, canvases[index].height);
-      context.drawImage(strips[active], current.index * width, 0, width, height, 0, 0, width, height);
+      context.drawImage(strips[active], current.index * width * density, 0, width * density, height * density,
+        0, 0, width * density, height * density);
     });
     frameLabel.textContent = `Frame ${current.index + 1} of ${animation.frameCount} / ${animation.playback}${elapsed >= total && animation.playback === 'hold' ? ' · held' : ''}`;
   }

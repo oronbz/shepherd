@@ -36,8 +36,11 @@ def verify(directory):
     assert manifest['version'] == 2 and manifest['id'] == directory.name, label
     assert manifest['desktopScale'] == 1 and manifest['cell']['width'] >= 128, f'{label}: not native desktop cells'
     assert set(manifest['animations']) == REACTIONS, f'{label}: reactions {sorted(manifest["animations"])}'
-    width, height = manifest['cell']['width'], manifest['cell']['height']
-    ground = manifest['anchor']['y']
+    pixel_scale = manifest.get('pixelScale', 1)
+    assert type(pixel_scale) is int and pixel_scale > 0, f'{label}: invalid pixel scale'
+    width, height = manifest['cell']['width'] * pixel_scale, manifest['cell']['height'] * pixel_scale
+    ground = manifest['anchor']['y'] * pixel_scale
+    margin = MARGIN * pixel_scale
 
     for name, animation in manifest['animations'].items():
         strip = Image.open(directory / animation['strip'])
@@ -57,11 +60,11 @@ def verify(directory):
             bounds = cell.getbbox()
             assert bounds, f'{where}[{index}] is empty'
             left, top, right, bottom = bounds
-            assert left >= MARGIN and right <= width - MARGIN, f'{where}[{index}] clips horizontally: {bounds}'
-            assert top >= MARGIN, f'{where}[{index}] clips vertically: {bounds}'
+            assert left >= margin and right <= width - margin, f'{where}[{index}] clips horizontally: {bounds}'
+            assert top >= margin, f'{where}[{index}] clips vertically: {bounds}'
             assert bottom <= ground, f'{where}[{index}] sinks below the ground: {bounds}'
             if name == 'hover':
-                assert top >= 8, f'{where}[{index}] has only {top}px top clearance'
+                assert top >= 8 * pixel_scale, f'{where}[{index}] has only {top}px top clearance'
             debris = min(component_sizes(cell.getchannel('A')))
             assert debris >= 6, f'{where}[{index}] has a {debris}px speck'
 
