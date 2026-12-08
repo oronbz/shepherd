@@ -136,9 +136,7 @@ timing, reaction selection, which reactions sparkle, drag-versus-click, position
 Herdr snapshots and events and recorded Rex control-API frames driving his
 reactions through fake transports, the WebSocket framing Rex needs, and
 his menu's avatar, sparkles, connect, disconnect, Open at Login and quit controls. `tools/test-plugin.sh`
-runs the plugin's Homebrew build step against a fake `brew`. Checks the issues
-ask for that no test can reach are listed in
-[manual verification](docs/manual-verification.md).
+runs the plugin's Homebrew build step against a fake `brew`.
 
 Gopher adapts [Renee French’s Go Gopher](https://go.dev/doc/gopher/README); see the
 [artwork credit and license](assets/avatars/gopher/ATTRIBUTION.md).
