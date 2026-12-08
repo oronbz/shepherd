@@ -45,14 +45,19 @@ pane.
       Rex.app.
 - [ ] The Rex-only install (`brew install --cask oronbz/tap/shepherd`, no
       Herdr) reacts to Rex agents.
-- [ ] Herdr alone behaves as before: he reacts to Herdr agents and a click
-      focuses the Herdr pane and raises Ghostty.
+- [x] Herdr behaves as before: a Herdr agent stuck at a prompt makes him
+      wave and hold the questioning pose, a working one makes him
+      concentrate, and a finished response makes him hop; a Herdr hop plays
+      while a Rex agent keeps working.
+- [ ] Clicking him on a Herdr session focuses the Herdr pane and raises
+      Ghostty.
 - [ ] Herdr running inside a Rex pane: clicking him focuses the Herdr pane and
       brings Rex.app forward (launching it if only its server runs); with
       Herdr clients in both Ghostty and Rex, Ghostty is raised.
-- [ ] Open at Login (right-click him) adds him to System Settings > General >
-      Login Items & Extensions and starts him after logging in; choosing it
-      again removes him.
+- [x] Open at Login (right-click him) adds him to System Settings > General >
+      Login Items & Extensions, enabled with no approval prompt; choosing it
+      again disables the login item.
+- [ ] With Open at Login on, logging out and back in starts him.
 
 ## Install through the Herdr plugin (#6)
 
