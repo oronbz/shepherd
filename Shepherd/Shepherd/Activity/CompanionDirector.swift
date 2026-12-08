@@ -34,7 +34,7 @@ final class CompanionDirector {
         }
     }
 
-    /// Resolved at click time against the sessions Herdr currently reports, so
+    /// Resolved at click time against the sessions currently reported, so
     /// a hop whose session has since closed or changed occupant targets nothing
     /// rather than whichever session happens to remain.
     func clickTarget(at now: TimeInterval) -> SessionIdentity? {

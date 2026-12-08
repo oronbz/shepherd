@@ -23,3 +23,19 @@ final class TimerScheduler: DelayScheduler {
         return Handle(timer: timer)
     }
 }
+
+struct RetryBackoff {
+    static let initialDelay: TimeInterval = 1
+    static let maxDelay: TimeInterval = 30
+
+    private var upcoming = RetryBackoff.initialDelay
+
+    mutating func nextDelay() -> TimeInterval {
+        defer { upcoming = min(upcoming * 2, Self.maxDelay) }
+        return upcoming
+    }
+
+    mutating func reset() {
+        upcoming = Self.initialDelay
+    }
+}

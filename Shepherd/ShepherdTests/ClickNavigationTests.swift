@@ -3,15 +3,15 @@ import Testing
 @testable import Shepherd
 
 struct ClickNavigationTests {
-    private let claude = SessionIdentity(
+    private let claude = SessionIdentity.herdr(
         paneID: "w1:p1", terminalID: "term_a", workspaceID: "w1", tabID: "w1:t1",
         agent: "claude", agentSession: "sess-a"
     )
-    private let codex = SessionIdentity(
+    private let codex = SessionIdentity.herdr(
         paneID: "w1:p2", terminalID: "term_b", workspaceID: "w1", tabID: "w1:t1",
         agent: "codex", agentSession: "sess-b"
     )
-    private let sibling = SessionIdentity(
+    private let sibling = SessionIdentity.herdr(
         paneID: "w1:p3", terminalID: "term_c", workspaceID: "w1", tabID: "w1:t2",
         agent: "claude", agentSession: "sess-c"
     )
@@ -31,7 +31,7 @@ struct ClickNavigationTests {
         }
 
         func connected(_ records: [SessionRecord], at now: TimeInterval = 0) {
-            director.apply(.connected(records), at: now)
+            director.apply(.connected(.herdr, records), at: now)
         }
 
         func animation(at now: TimeInterval) -> CompanionAnimation {
@@ -43,8 +43,8 @@ struct ClickNavigationTests {
         let harness = try Harness()
         harness.connected([.init(identity: claude, status: .working)])
 
-        harness.director.apply(.statusChanged(paneID: claude.paneID, status: .needsYou), at: 1)
-        harness.director.apply(.statusChanged(paneID: claude.paneID, status: .ready), at: 2)
+        harness.director.apply(.statusChanged(claude.key, status: .needsYou), at: 1)
+        harness.director.apply(.statusChanged(claude.key, status: .ready), at: 2)
         harness.behavior.setHovering(true, at: 3)
         harness.behavior.setHovering(false, at: 4)
 
@@ -60,7 +60,7 @@ struct ClickNavigationTests {
 
         #expect(harness.host.focusedPanes == [claude.paneID])
         #expect(harness.host.terminalActivations == 1)
-        #expect(harness.outcomes == [.focusedPane(claude.paneID)])
+        #expect(harness.outcomes == [.focusedPane(claude.key)])
     }
 
     @Test func aSessionNeedingYouWinsOverAWorkingOne() throws {
@@ -69,7 +69,7 @@ struct ClickNavigationTests {
             .init(identity: claude, status: .working),
             .init(identity: codex, status: .working),
         ])
-        harness.director.apply(.statusChanged(paneID: codex.paneID, status: .needsYou), at: 1)
+        harness.director.apply(.statusChanged(codex.key, status: .needsYou), at: 1)
 
         harness.navigator.click(at: 2)
 
@@ -83,10 +83,10 @@ struct ClickNavigationTests {
             .init(identity: codex, status: .working),
             .init(identity: sibling, status: .working),
         ])
-        harness.director.apply(.statusChanged(paneID: codex.paneID, status: .needsYou), at: 1)
-        harness.director.apply(.statusChanged(paneID: claude.paneID, status: .needsYou), at: 2)
-        harness.director.apply(.statusChanged(paneID: sibling.paneID, status: .needsYou), at: 3)
-        harness.director.apply(.statusChanged(paneID: codex.paneID, status: .working), at: 4)
+        harness.director.apply(.statusChanged(codex.key, status: .needsYou), at: 1)
+        harness.director.apply(.statusChanged(claude.key, status: .needsYou), at: 2)
+        harness.director.apply(.statusChanged(sibling.key, status: .needsYou), at: 3)
+        harness.director.apply(.statusChanged(codex.key, status: .working), at: 4)
 
         harness.navigator.click(at: 5)
 
@@ -99,7 +99,7 @@ struct ClickNavigationTests {
             .init(identity: claude, status: .working),
             .init(identity: codex, status: .working),
         ])
-        harness.director.apply(.statusChanged(paneID: claude.paneID, status: .ready), at: 10)
+        harness.director.apply(.statusChanged(claude.key, status: .ready), at: 10)
 
         harness.navigator.click(at: 10.5)
 
@@ -112,9 +112,9 @@ struct ClickNavigationTests {
             .init(identity: claude, status: .working),
             .init(identity: codex, status: .working),
         ])
-        harness.director.apply(.statusChanged(paneID: claude.paneID, status: .ready), at: 10)
-        harness.director.apply(.statusChanged(paneID: codex.paneID, status: .ready), at: 11)
-        harness.director.apply(.statusChanged(paneID: codex.paneID, status: .working), at: 12)
+        harness.director.apply(.statusChanged(claude.key, status: .ready), at: 10)
+        harness.director.apply(.statusChanged(codex.key, status: .ready), at: 11)
+        harness.director.apply(.statusChanged(codex.key, status: .working), at: 12)
 
         harness.navigator.click(at: 20)
 
@@ -127,7 +127,7 @@ struct ClickNavigationTests {
             .init(identity: claude, status: .working),
             .init(identity: codex, status: .needsYou),
         ])
-        harness.director.apply(.statusChanged(paneID: claude.paneID, status: .ready), at: 1)
+        harness.director.apply(.statusChanged(claude.key, status: .ready), at: 1)
 
         harness.navigator.click(at: 1.2)
 
@@ -140,7 +140,7 @@ struct ClickNavigationTests {
             .init(identity: claude, status: .working),
             .init(identity: sibling, status: .working),
         ])
-        harness.director.apply(.statusChanged(paneID: sibling.paneID, status: .ready), at: 1)
+        harness.director.apply(.statusChanged(sibling.key, status: .ready), at: 1)
 
         harness.navigator.click(at: 1.5)
 
@@ -153,8 +153,8 @@ struct ClickNavigationTests {
             .init(identity: claude, status: .working),
             .init(identity: codex, status: .working),
         ])
-        harness.director.apply(.statusChanged(paneID: claude.paneID, status: .ready), at: 1)
-        harness.director.apply(.sessionRemoved(paneID: claude.paneID), at: 1.2)
+        harness.director.apply(.statusChanged(claude.key, status: .ready), at: 1)
+        harness.director.apply(.sessionRemoved(claude.key), at: 1.2)
 
         harness.navigator.click(at: 1.5)
 
@@ -166,10 +166,10 @@ struct ClickNavigationTests {
     @Test func aReplacedOccupantIsNotTheSessionThatFinished() throws {
         let harness = try Harness()
         harness.connected([.init(identity: claude, status: .working)])
-        harness.director.apply(.statusChanged(paneID: claude.paneID, status: .ready), at: 1)
-        let replacement = SessionIdentity(
-            paneID: claude.paneID, terminalID: claude.terminalID, workspaceID: claude.workspaceID,
-            tabID: claude.tabID, agent: "claude", agentSession: "sess-z"
+        harness.director.apply(.statusChanged(claude.key, status: .ready), at: 1)
+        let replacement = SessionIdentity.herdr(
+            paneID: claude.paneID, terminalID: "term_a", workspaceID: "w1",
+            tabID: "w1:t1", agent: "claude", agentSession: "sess-z"
         )
         harness.director.apply(.sessionAppeared(.init(identity: replacement, status: .ready)), at: 1.2)
 
@@ -226,7 +226,7 @@ struct ClickNavigationTests {
         harness.host.answerPending()
 
         #expect(harness.host.focusedPanes == [claude.paneID])
-        #expect(harness.outcomes == [.focusedPane(claude.paneID)])
+        #expect(harness.outcomes == [.focusedPane(claude.key)])
 
         harness.navigator.click(at: 5)
         harness.host.answerPending()
@@ -236,7 +236,7 @@ struct ClickNavigationTests {
     @Test func disconnectedHerdrLeavesNoSessionTarget() throws {
         let harness = try Harness()
         harness.connected([.init(identity: claude, status: .working)])
-        harness.director.apply(.disconnected, at: 1)
+        harness.director.apply(.disconnected(.herdr), at: 1)
 
         harness.navigator.click(at: 2)
 
@@ -249,8 +249,8 @@ struct ClickNavigationTests {
             .init(identity: claude, status: .working),
             .init(identity: codex, status: .working),
         ])
-        harness.director.apply(.statusChanged(paneID: codex.paneID, status: .needsYou), at: 1)
-        harness.director.apply(.statusChanged(paneID: claude.paneID, status: .needsYou), at: 2)
+        harness.director.apply(.statusChanged(codex.key, status: .needsYou), at: 1)
+        harness.director.apply(.statusChanged(claude.key, status: .needsYou), at: 2)
 
         harness.navigator.click(at: 3)
 
@@ -263,9 +263,9 @@ struct ClickNavigationTests {
             .init(identity: claude, status: .working),
             .init(identity: codex, status: .working),
         ])
-        harness.director.apply(.statusChanged(paneID: codex.paneID, status: .needsYou), at: 1)
-        harness.director.apply(.statusChanged(paneID: claude.paneID, status: .needsYou), at: 2)
-        harness.director.apply(.statusChanged(paneID: codex.paneID, status: .needsYou), at: 3)
+        harness.director.apply(.statusChanged(codex.key, status: .needsYou), at: 1)
+        harness.director.apply(.statusChanged(claude.key, status: .needsYou), at: 2)
+        harness.director.apply(.statusChanged(codex.key, status: .needsYou), at: 3)
 
         harness.navigator.click(at: 3.1)
 
@@ -279,9 +279,9 @@ struct ClickNavigationTests {
             .init(identity: claude, status: .working),
             .init(identity: codex, status: .working),
         ])
-        harness.director.apply(.statusChanged(paneID: codex.paneID, status: .needsYou), at: 1)
-        harness.director.apply(.statusChanged(paneID: claude.paneID, status: .needsYou), at: 2)
-        harness.director.apply(.statusChanged(paneID: codex.paneID, status: .working), at: 4)
+        harness.director.apply(.statusChanged(codex.key, status: .needsYou), at: 1)
+        harness.director.apply(.statusChanged(claude.key, status: .needsYou), at: 2)
+        harness.director.apply(.statusChanged(codex.key, status: .working), at: 4)
 
         harness.navigator.click(at: 5)
 
@@ -295,9 +295,9 @@ struct ClickNavigationTests {
             .init(identity: claude, status: .working),
             .init(identity: codex, status: .working),
         ])
-        harness.director.apply(.statusChanged(paneID: codex.paneID, status: .needsYou), at: 1)
-        harness.director.apply(.statusChanged(paneID: claude.paneID, status: .needsYou), at: 2)
-        harness.director.apply(.sessionRemoved(paneID: codex.paneID), at: 4)
+        harness.director.apply(.statusChanged(codex.key, status: .needsYou), at: 1)
+        harness.director.apply(.statusChanged(claude.key, status: .needsYou), at: 2)
+        harness.director.apply(.sessionRemoved(codex.key), at: 4)
 
         harness.navigator.click(at: 5)
 
@@ -310,11 +310,11 @@ struct ClickNavigationTests {
             .init(identity: claude, status: .working),
             .init(identity: codex, status: .working),
         ])
-        harness.director.apply(.statusChanged(paneID: codex.paneID, status: .needsYou), at: 1)
-        harness.director.apply(.statusChanged(paneID: claude.paneID, status: .needsYou), at: 2)
-        let replacement = SessionIdentity(
-            paneID: codex.paneID, terminalID: codex.terminalID, workspaceID: codex.workspaceID,
-            tabID: codex.tabID, agent: "codex", agentSession: "sess-z"
+        harness.director.apply(.statusChanged(codex.key, status: .needsYou), at: 1)
+        harness.director.apply(.statusChanged(claude.key, status: .needsYou), at: 2)
+        let replacement = SessionIdentity.herdr(
+            paneID: codex.paneID, terminalID: "term_b", workspaceID: "w1",
+            tabID: "w1:t1", agent: "codex", agentSession: "sess-z"
         )
         harness.director.apply(.sessionAppeared(.init(identity: replacement, status: .working)), at: 4)
 
@@ -329,10 +329,10 @@ struct ClickNavigationTests {
             .init(identity: claude, status: .working),
             .init(identity: codex, status: .working),
         ])
-        harness.director.apply(.statusChanged(paneID: codex.paneID, status: .needsYou), at: 1)
-        harness.director.apply(.statusChanged(paneID: codex.paneID, status: .working), at: 2)
-        harness.director.apply(.statusChanged(paneID: claude.paneID, status: .needsYou), at: 3)
-        harness.director.apply(.statusChanged(paneID: codex.paneID, status: .needsYou), at: 4)
+        harness.director.apply(.statusChanged(codex.key, status: .needsYou), at: 1)
+        harness.director.apply(.statusChanged(codex.key, status: .working), at: 2)
+        harness.director.apply(.statusChanged(claude.key, status: .needsYou), at: 3)
+        harness.director.apply(.statusChanged(codex.key, status: .needsYou), at: 4)
 
         harness.navigator.click(at: 5)
 
@@ -345,8 +345,8 @@ struct ClickNavigationTests {
             .init(identity: claude, status: .working),
             .init(identity: codex, status: .working),
         ])
-        harness.director.apply(.statusChanged(paneID: codex.paneID, status: .needsYou), at: 1)
-        harness.director.apply(.disconnected, at: 2)
+        harness.director.apply(.statusChanged(codex.key, status: .needsYou), at: 1)
+        harness.director.apply(.disconnected(.herdr), at: 2)
         harness.connected([
             .init(identity: claude, status: .needsYou),
             .init(identity: codex, status: .working),
@@ -364,13 +364,175 @@ struct ClickNavigationTests {
             .init(identity: codex, status: .working),
             .init(identity: sibling, status: .working),
         ])
-        harness.director.apply(.statusChanged(paneID: claude.paneID, status: .ready), at: 1)
-        harness.director.apply(.statusChanged(paneID: codex.paneID, status: .ready), at: 1.2)
+        harness.director.apply(.statusChanged(claude.key, status: .ready), at: 1)
+        harness.director.apply(.statusChanged(codex.key, status: .ready), at: 1.2)
 
         harness.navigator.click(at: 1.5)
 
         #expect(harness.host.focusedPanes == [codex.paneID])
         #expect(harness.animation(at: 1.5) == .finished)
         #expect(harness.animation(at: 6) == .working)
+    }
+
+    @Test func aPaneIsFocusedThroughTheMultiplexerThatOwnsIt() throws {
+        let herdr = FakeMultiplexerSource(.herdr)
+        let rex = FakeMultiplexerSource(.rex)
+        let host = MultiplexerNavigationHost(sources: [herdr, rex], terminals: FakeTerminalApps())
+        let rexTwin = SessionIdentity(paneID: claude.paneID, agent: "claude", detail: .rex(workspaceID: "ws_1", windowID: "win_1"))
+        var outcomes: [Bool] = []
+
+        host.focusPane(of: rexTwin) { outcomes.append($0) }
+
+        #expect(rex.focused == [rexTwin])
+        #expect(herdr.focused.isEmpty)
+        #expect(outcomes == [true])
+    }
+
+    @Test func clickingAHerdrSessionHostedInRexFocusesItsPaneAndRaisesRex() throws {
+        let harness = try Harness()
+        let herdr = FakeMultiplexerSource(.herdr)
+        let terminals = FakeTerminalApps()
+        terminals.herdrHost = .rex
+        let navigator = ClickNavigator(
+            director: harness.director,
+            host: MultiplexerNavigationHost(sources: [herdr], terminals: terminals)
+        )
+        var outcomes: [NavigationOutcome] = []
+        navigator.onOutcome = { outcomes.append($0) }
+        harness.connected([.init(identity: claude, status: .working)])
+
+        navigator.click(at: 1)
+
+        #expect(herdr.focused == [claude])
+        #expect(terminals.rexRaises == 1)
+        #expect(terminals.ghosttyActivations == 0)
+        #expect(outcomes == [.focusedPane(claude.key)])
+    }
+
+    @Test func aHerdrClientHostedInGhosttyBringsItsGhosttyTerminalForward() {
+        let terminals = FakeTerminalApps()
+        terminals.herdrHost = .ghostty
+        let host = MultiplexerNavigationHost(sources: [FakeMultiplexerSource(.herdr)], terminals: terminals)
+        var activated: [Bool] = []
+
+        host.activateTerminal(for: claude) { activated.append($0) }
+
+        #expect(terminals.ghosttyActivations == 1)
+        #expect(terminals.rexRaises == 0)
+        #expect(activated == [true])
+    }
+
+    @Test func withNoHerdrClientInAnyKnownTerminalNothingIsRaised() {
+        let terminals = FakeTerminalApps()
+        let host = MultiplexerNavigationHost(sources: [FakeMultiplexerSource(.herdr)], terminals: terminals)
+        var activated: [Bool] = []
+
+        host.activateTerminal(for: nil) { activated.append($0) }
+
+        #expect(terminals.ghosttyActivations == 0)
+        #expect(terminals.rexRaises == 0)
+        #expect(activated == [false])
+    }
+
+    @Test func withNoTargetAndNoHerdrClientARunningRexIsRaised() throws {
+        let rig = try MultiplexerRig()
+        rig.terminals.herdrHost = nil
+        rig.terminals.rexRunning = true
+
+        rig.navigator.click(at: 1)
+
+        #expect(rig.terminals.rexRaises == 1)
+        #expect(rig.terminals.ghosttyActivations == 0)
+        #expect(rig.outcomes == [.activatedHost])
+        #expect(rig.harness.animation(at: 1) != .hover)
+    }
+
+    @Test func withNoTargetAHerdrClientInGhosttyStillWinsOverRex() throws {
+        let rig = try MultiplexerRig()
+        rig.terminals.rexRunning = true
+
+        rig.navigator.click(at: 1)
+
+        #expect(rig.terminals.ghosttyActivations == 1)
+        #expect(rig.terminals.rexRaises == 0)
+        #expect(rig.outcomes == [.activatedHost])
+    }
+
+    @Test func clickingARexSessionFocusesItsBlockAndRaisesRex() throws {
+        let rig = try MultiplexerRig()
+        rig.rex.goLive([.init(identity: rexClaude, status: .working)])
+
+        rig.navigator.click(at: 1)
+
+        #expect(rig.rex.focused == [rexClaude])
+        #expect(rig.terminals.rexRaises == 1)
+        #expect(rig.terminals.ghosttyActivations == 0)
+        #expect(rig.outcomes == [.focusedPane(rexClaude.key)])
+    }
+
+    @Test func aFailedRexFocusStillRaisesRex() throws {
+        let rig = try MultiplexerRig()
+        rig.rex.goLive([.init(identity: rexClaude, status: .working)])
+        rig.rex.focusSucceeds = false
+
+        rig.navigator.click(at: 1)
+
+        #expect(rig.terminals.rexRaises == 1)
+        #expect(rig.terminals.ghosttyActivations == 0)
+        #expect(rig.outcomes == [.activatedHost])
+    }
+
+    @Test func whenRexCannotBeRaisedEitherHeReactsPlayfully() throws {
+        let rig = try MultiplexerRig()
+        rig.rex.goLive([.init(identity: rexClaude, status: .working)])
+        rig.rex.focusSucceeds = false
+        rig.terminals.raises = false
+
+        rig.navigator.click(at: 1)
+
+        #expect(rig.outcomes == [.unavailable])
+        #expect(rig.harness.animation(at: 1) == .hover)
+    }
+
+    @Test func aRexSessionNeedingYouWinsTheClickOverAWorkingHerdrSession() throws {
+        let rig = try MultiplexerRig()
+        rig.herdr.goLive([.init(identity: claude, status: .working)])
+        rig.rex.goLive([.init(identity: rexClaude, status: .working)])
+        rig.rex.emit(.statusChanged(rexClaude.key, status: .needsYou))
+
+        rig.navigator.click(at: 2)
+
+        #expect(rig.rex.focused == [rexClaude])
+        #expect(rig.herdr.focused.isEmpty)
+        #expect(rig.terminals.rexRaises == 1)
+        #expect(rig.terminals.ghosttyActivations == 0)
+    }
+
+    private let rexClaude = SessionIdentity.rex(
+        blockID: "block:01a254d8-42b5-7be2-988c-2cc6cd8bd246", agent: "claude-code",
+        workspaceID: "session:01a254d8-42b5-7a7b-9e48-a3267bd91083", windowID: nil
+    )
+
+    /// A navigator over the real multiplexer host, with a Herdr client in Ghostty.
+    private final class MultiplexerRig {
+        let harness: Harness
+        let herdr = FakeMultiplexerSource(.herdr)
+        let rex = FakeMultiplexerSource(.rex)
+        let terminals = FakeTerminalApps()
+        let navigator: ClickNavigator
+        var outcomes: [NavigationOutcome] = []
+
+        init() throws {
+            harness = try Harness()
+            terminals.herdrHost = .ghostty
+            navigator = ClickNavigator(
+                director: harness.director,
+                host: MultiplexerNavigationHost(sources: [herdr, rex], terminals: terminals)
+            )
+            navigator.onOutcome = { [unowned self] in outcomes.append($0) }
+            for source in [herdr, rex] {
+                source.onEvent = { [unowned harness] in harness.director.apply($0, at: 1) }
+            }
+        }
     }
 }

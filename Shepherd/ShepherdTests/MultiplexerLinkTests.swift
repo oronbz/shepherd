@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import Shepherd
 
-struct HerdrLinkTests {
+struct MultiplexerLinkTests {
     private final class Harness {
         let transport = FakeHerdrTransport()
         let scheduler = ManualScheduler()
@@ -13,7 +13,8 @@ struct HerdrLinkTests {
         var socketPath = "/tmp/herdr.sock"
         var connectRequested = false
         var requestsTaken = 0
-        private(set) var link: HerdrLink!
+        private(set) var rex = FakeMultiplexerSource(.rex)
+        private(set) var link: MultiplexerLink!
 
         init() throws {
             behavior = CompanionBehavior(catalog: try AnimationCatalog.bundled(.block), startedAt: 0)
@@ -26,11 +27,14 @@ struct HerdrLinkTests {
 
         func relaunch() { link = makeLink() }
 
-        private func makeLink() -> HerdrLink {
+        private func makeLink() -> MultiplexerLink {
             let connection = HerdrConnection(transport: transport, scheduler: scheduler) { [unowned self] in socketPath }
-            connection.onEvent = { [unowned self] event in director.apply(event, at: scheduler.now) }
-            return HerdrLink(
-                connection: connection,
+            rex = FakeMultiplexerSource(.rex)
+            for source: MultiplexerSource in [connection, rex] {
+                source.onEvent = { [unowned self] event in director.apply(event, at: scheduler.now) }
+            }
+            return MultiplexerLink(
+                sources: [connection, rex],
                 preference: ConnectionPreferenceStore(defaults: defaults),
                 takeConnectRequest: { [unowned self] in
                     requestsTaken += 1
@@ -53,7 +57,7 @@ struct HerdrLinkTests {
     private let working = HerdrFixtures.agent(pane: "w1:p1", terminal: "term_a", status: "working", session: "sess-a", seq: 40)
     private let ready = HerdrFixtures.agent(pane: "w1:p1", terminal: "term_a", status: "idle", session: "sess-a", seq: 41)
 
-    @Test func watchesHerdrFromTheFirstLaunch() throws {
+    @Test func watchesFromTheFirstLaunch() throws {
         let harness = try Harness()
 
         harness.link.activate()
@@ -157,5 +161,75 @@ struct HerdrLinkTests {
 
         #expect(harness.transport.subscriptions.count == subscriptions)
         #expect(harness.animation == .working)
+    }
+
+    private let rexWorking = SessionRecord(
+        identity: SessionIdentity(paneID: "blk_1", agent: "claude", detail: .rex(workspaceID: "ws_1", windowID: "win_1")),
+        status: .working
+    )
+
+    @Test func disconnectingPausesEveryMultiplexerAndConnectingResumesThem() throws {
+        let harness = try Harness()
+        harness.link.activate()
+        try harness.goLive(agents: [ready])
+        harness.rex.goLive([rexWorking])
+        #expect(harness.animation == .working)
+
+        harness.link.disconnect()
+
+        #expect(!harness.rex.isRunning)
+        #expect(harness.transport.liveLifecycle == nil)
+        #expect(harness.animation == .resting)
+
+        harness.link.connect()
+
+        #expect(harness.rex.isRunning)
+        #expect(harness.transport.liveLifecycle != nil)
+    }
+
+    @Test func aStartupHookRefreshesEveryMultiplexer() throws {
+        let harness = try Harness()
+
+        harness.link.activate()
+        harness.link.activate()
+
+        #expect(harness.rex.refreshes == 2)
+        #expect(harness.transport.liveLifecycle != nil)
+    }
+
+    @Test func aDisconnectFromHerdrBeforeUpgradingIsKept() throws {
+        let harness = try Harness()
+        harness.defaults.set(false, forKey: "herdrConnectionEnabled")
+
+        harness.relaunch()
+        harness.link.activate()
+
+        #expect(!harness.link.isEnabled)
+        #expect(!harness.rex.isRunning)
+        #expect(harness.transport.liveLifecycle == nil)
+    }
+
+    @Test func connectingAfterUpgradingOutlivesTheOldHerdrDisconnect() throws {
+        let harness = try Harness()
+        harness.defaults.set(false, forKey: "herdrConnectionEnabled")
+        harness.relaunch()
+
+        harness.link.connect()
+        harness.relaunch()
+
+        #expect(harness.link.isEnabled)
+    }
+
+    @Test func theConnectActionResumesEveryMultiplexerAfterAnOldHerdrDisconnect() throws {
+        let harness = try Harness()
+        harness.defaults.set(false, forKey: "herdrConnectionEnabled")
+        harness.relaunch()
+
+        harness.connectRequested = true
+        harness.link.activate()
+
+        #expect(harness.link.isEnabled)
+        #expect(harness.rex.isRunning)
+        #expect(harness.transport.liveLifecycle != nil)
     }
 }

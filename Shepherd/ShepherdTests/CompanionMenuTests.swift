@@ -8,11 +8,13 @@ struct CompanionMenuTests {
     private final class Harness {
         let transport = FakeHerdrTransport()
         let scheduler = ManualScheduler()
+        let loginItem = FakeLoginItem()
         let behavior: CompanionBehavior
         let director: CompanionDirector
         let defaults: UserDefaults
         let suite = "shepherd-menu-\(UUID().uuidString)"
-        let link: HerdrLink
+        let link: MultiplexerLink
+        let rex = FakeMultiplexerSource(.rex)
         let menu: CompanionMenuController
         let avatars: AvatarPreferenceStore
         let sparkles: SparklePreferenceStore
@@ -24,14 +26,15 @@ struct CompanionMenuTests {
             director = CompanionDirector(behavior: behavior, startedAt: 0)
             defaults = UserDefaults(suiteName: suite)!
             let connection = HerdrConnection(transport: transport, scheduler: scheduler) { "/tmp/herdr.sock" }
-            link = HerdrLink(connection: connection, preference: ConnectionPreferenceStore(defaults: defaults)) { false }
+            link = MultiplexerLink(sources: [connection, rex], preference: ConnectionPreferenceStore(defaults: defaults)) { false }
             avatars = AvatarPreferenceStore(defaults: defaults)
             sparkles = SparklePreferenceStore(defaults: defaults)
             menu = CompanionMenuController(
                 link: link,
                 avatars: avatars,
                 sparkles: sparkles,
-                avatarNames: try Avatar.allCases.map { ($0, try AnimationCatalog.bundled($0).name) }
+                avatarNames: try Avatar.allCases.map { ($0, try AnimationCatalog.bundled($0).name) },
+                loginItem: loginItem
             )
             menu.onChooseAvatar = { [unowned self] in chosenAvatars.append($0) }
             connection.onEvent = { [unowned self] event in director.apply(event, at: scheduler.now) }
@@ -80,12 +83,12 @@ struct CompanionMenuTests {
 
     private let working = HerdrFixtures.agent(pane: "w1:p1", terminal: "term_a", status: "working", session: "sess-a", seq: 40)
 
-    @Test func offersOnlyAvatarSparklesConnectionAndQuit() throws {
+    @Test func offersOnlyAvatarSparklesConnectionOpenAtLoginAndQuit() throws {
         let harness = try Harness()
 
         let titles = harness.titles.filter { !$0.contains("development") }
 
-        #expect(titles == ["Avatar", "Sparkles", "Disconnect from Herdr", "Quit Shepherd"])
+        #expect(titles == ["Avatar", "Sparkles", "Disconnect", "Open at Login", "Quit Shepherd"])
     }
 
     @Test func sparklesAreOffByDefault() throws {
@@ -129,19 +132,91 @@ struct CompanionMenuTests {
         #expect(AvatarPreferenceStore(defaults: harness.defaults).avatar == avatar)
     }
 
-    @Test func disconnectAndConnectSwapPlaces() throws {
+    @Test func disconnectAndConnectSwapPlacesAndPauseEveryMultiplexer() throws {
         let harness = try Harness()
         try harness.goLive(agents: [working])
+        #expect(harness.rex.isRunning)
 
         try harness.choose("Disconnect")
         #expect(harness.animation == .resting)
-        #expect(harness.titles.contains("Connect to Herdr"))
-        #expect(!harness.titles.contains("Disconnect from Herdr"))
+        #expect(!harness.rex.isRunning)
+        #expect(harness.titles.contains("Connect"))
+        #expect(!harness.titles.contains("Disconnect"))
 
         try harness.choose("Connect")
         try harness.goLive(agents: [working])
         #expect(harness.animation == .working)
-        #expect(harness.titles.contains("Disconnect from Herdr"))
+        #expect(harness.rex.isRunning)
+        #expect(harness.titles.contains("Disconnect"))
+    }
+
+    @Test(arguments: [LoginItemStatus.notRegistered, .notFound])
+    func openAtLoginIsOffWhileHeIsNotALoginItem(_ status: LoginItemStatus) throws {
+        let harness = try Harness()
+        harness.loginItem.status = status
+
+        let item = try harness.item("Open at Login")
+
+        #expect(item.title == "Open at Login")
+        #expect(item.state == .off)
+        #expect(harness.loginItem.registrations == 0)
+    }
+
+    @Test func turningOpenAtLoginOnRegistersHimAndOffUnregistersHim() throws {
+        let harness = try Harness()
+
+        try harness.choose("Open at Login")
+        #expect(harness.loginItem.registrations == 1)
+        #expect(harness.loginItem.status == .enabled)
+        #expect(try harness.item("Open at Login").state == .on)
+
+        try harness.choose("Open at Login")
+        #expect(harness.loginItem.unregistrations == 1)
+        #expect(harness.loginItem.status == .notRegistered)
+        #expect(try harness.item("Open at Login").state == .off)
+    }
+
+    @Test func openAtLoginFollowsTheSystemRegistration() throws {
+        let harness = try Harness()
+
+        harness.loginItem.status = .enabled
+        #expect(try harness.item("Open at Login").state == .on)
+
+        harness.loginItem.status = .notRegistered
+        #expect(try harness.item("Open at Login").state == .off)
+    }
+
+    @Test func aRegistrationAwaitingApprovalIsShownAsSuchAndOpensSystemSettings() throws {
+        let harness = try Harness()
+        harness.loginItem.statusAfterRegistering = .requiresApproval
+
+        try harness.choose("Open at Login")
+
+        let item = try harness.item("Open at Login")
+        #expect(item.title == "Open at Login (Needs Approval)")
+        #expect(item.state == .off)
+        #expect(harness.loginItem.settingsOpenings == 1)
+    }
+
+    @Test func choosingOpenAtLoginWhileAwaitingApprovalOpensSystemSettings() throws {
+        let harness = try Harness()
+        harness.loginItem.status = .requiresApproval
+
+        try harness.choose("Open at Login")
+
+        #expect(harness.loginItem.settingsOpenings == 1)
+        #expect(harness.loginItem.registrations == 0)
+        #expect(harness.loginItem.unregistrations == 0)
+    }
+
+    @Test func aRefusedRegistrationLeavesOpenAtLoginOff() throws {
+        let harness = try Harness()
+        harness.loginItem.refusesChanges = true
+
+        try harness.choose("Open at Login")
+
+        #expect(harness.loginItem.registrations == 1)
+        #expect(try harness.item("Open at Login").state == .off)
     }
 
     @Test func quitAsksTheAppToQuitOnce() throws {

@@ -47,7 +47,7 @@ struct HerdrAgentRecord: Decodable, Equatable, Sendable {
     var sessionRecord: SessionRecord? {
         guard let agent else { return nil }
         return SessionRecord(
-            identity: SessionIdentity(
+            identity: .herdr(
                 paneID: paneID,
                 terminalID: terminalID,
                 workspaceID: workspaceID,
@@ -198,5 +198,17 @@ enum HerdrEvent: Equatable, Sendable {
         default:
             self = .other(envelope.event)
         }
+    }
+}
+
+extension SessionIdentity {
+    static func herdr(
+        paneID: String, terminalID: String, workspaceID: String, tabID: String, agent: String?, agentSession: String?
+    ) -> SessionIdentity {
+        SessionIdentity(
+            paneID: paneID,
+            agent: agent,
+            detail: .herdr(terminalID: terminalID, workspaceID: workspaceID, tabID: tabID, agentSession: agentSession)
+        )
     }
 }

@@ -1,15 +1,37 @@
 import Foundation
 
-/// Where a session lives in Herdr. The pane ID is the stable public handle;
-/// the rest is kept so navigation can validate a target before focusing it
-/// rather than guessing between sessions that share a project or title.
+enum Multiplexer: String, Hashable, Sendable {
+    case herdr
+    case rex
+}
+
+/// A pane handle is only unique within its multiplexer.
+struct SessionKey: Hashable, Sendable {
+    let multiplexer: Multiplexer
+    let paneID: String
+}
+
+/// What navigation needs, beyond the pane handle, to validate a target in
+/// its multiplexer before focusing it rather than guessing between sessions
+/// that share a project or title.
+enum SessionDetail: Equatable, Sendable {
+    case herdr(terminalID: String, workspaceID: String, tabID: String, agentSession: String?)
+    case rex(workspaceID: String, windowID: String?)
+}
+
 struct SessionIdentity: Equatable, Sendable {
     let paneID: String
-    let terminalID: String
-    let workspaceID: String
-    let tabID: String
     let agent: String?
-    let agentSession: String?
+    let detail: SessionDetail
+
+    var multiplexer: Multiplexer {
+        switch detail {
+        case .herdr: .herdr
+        case .rex: .rex
+        }
+    }
+
+    var key: SessionKey { SessionKey(multiplexer: multiplexer, paneID: paneID) }
 }
 
 enum SessionStatus: Equatable, Sendable {
@@ -25,9 +47,10 @@ struct SessionRecord: Equatable, Sendable {
 }
 
 enum ActivityEvent: Equatable, Sendable {
-    case connected([SessionRecord])
+    /// A multiplexer's baseline: it replaces only that multiplexer's sessions.
+    case connected(Multiplexer, [SessionRecord])
     case sessionAppeared(SessionRecord)
-    case statusChanged(paneID: String, status: SessionStatus)
-    case sessionRemoved(paneID: String)
-    case disconnected
+    case statusChanged(SessionKey, status: SessionStatus)
+    case sessionRemoved(SessionKey)
+    case disconnected(Multiplexer)
 }

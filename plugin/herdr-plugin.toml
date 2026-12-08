@@ -14,6 +14,6 @@ command = ["bash", "shepherd-connect.sh"]
 [[actions]]
 id = "connect"
 title = "Connect Shepherd"
-description = "Start the companion if needed and connect him to this Herdr session."
+description = "Wake Shepherd and resume watching agents, pointing him at this Herdr session."
 contexts = ["global"]
 command = ["bash", "shepherd-connect.sh", "--connect"]

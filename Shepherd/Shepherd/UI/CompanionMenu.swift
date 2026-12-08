@@ -6,18 +6,21 @@ final class CompanionMenuController: NSObject, NSMenuItemValidation {
     var onShowReaction: (CompanionAnimation) -> Void = { _ in }
     var onChooseAvatar: (Avatar) -> Void = { _ in }
 
-    private let link: HerdrLink
+    private let link: MultiplexerLink
     private let avatars: AvatarPreferenceStore
     private let sparkles: SparklePreferenceStore
     private let sparklesItem: NSMenuItem
     private let connectionItem: NSMenuItem
     private let avatarItems: [NSMenuItem]
+    private let loginItem: any LoginItemService
+    private let openAtLoginItem: NSMenuItem
 
     init(
-        link: HerdrLink,
+        link: MultiplexerLink,
         avatars: AvatarPreferenceStore,
         sparkles: SparklePreferenceStore,
-        avatarNames: [(Avatar, String)]
+        avatarNames: [(Avatar, String)],
+        loginItem: any LoginItemService
     ) {
         self.link = link
         self.avatars = avatars
@@ -29,6 +32,8 @@ final class CompanionMenuController: NSObject, NSMenuItemValidation {
             item.representedObject = avatar.rawValue
             return item
         }
+        self.loginItem = loginItem
+        openAtLoginItem = NSMenuItem(title: "", action: #selector(toggleOpenAtLogin), keyEquivalent: "")
         super.init()
 
         #if DEBUG
@@ -52,6 +57,9 @@ final class CompanionMenuController: NSObject, NSMenuItemValidation {
         menu.addItem(connectionItem)
         menu.addItem(.separator())
 
+        openAtLoginItem.target = self
+        menu.addItem(openAtLoginItem)
+
         let quit = NSMenuItem(title: "Quit Shepherd", action: #selector(quit), keyEquivalent: "")
         quit.target = self
         menu.addItem(quit)
@@ -69,6 +77,21 @@ final class CompanionMenuController: NSObject, NSMenuItemValidation {
         refresh()
     }
 
+    @objc func toggleOpenAtLogin() {
+        do {
+            switch loginItem.status {
+            case .enabled: try loginItem.unregister()
+            case .requiresApproval: loginItem.openSystemSettings()
+            case .notRegistered, .notFound:
+                try loginItem.register()
+                if loginItem.status == .requiresApproval { loginItem.openSystemSettings() }
+            }
+        } catch {
+            NSLog("Shepherd could not change Open at Login: \(error)")
+        }
+        refresh()
+    }
+
     @objc func toggleSparkles() {
         sparkles.isEnabled.toggle()
         refresh()
@@ -82,11 +105,18 @@ final class CompanionMenuController: NSObject, NSMenuItemValidation {
     }
 
     private func refresh() {
+        refreshOpenAtLogin()
         for item in avatarItems {
             item.state = item.representedObject as? String == avatars.avatar.rawValue ? .on : .off
         }
         sparklesItem.state = sparkles.isEnabled ? .on : .off
-        connectionItem.title = link.isEnabled ? "Disconnect from Herdr" : "Connect to Herdr"
+        connectionItem.title = link.isEnabled ? "Disconnect" : "Connect"
+    }
+
+    private func refreshOpenAtLogin() {
+        let status = loginItem.status
+        openAtLoginItem.state = status == .enabled ? .on : .off
+        openAtLoginItem.title = status == .requiresApproval ? "Open at Login (Needs Approval)" : "Open at Login"
     }
 
     @objc private func quit() {

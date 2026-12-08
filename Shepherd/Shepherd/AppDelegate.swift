@@ -17,7 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let sparkles = SparklePreferenceStore()
     private var companion: CompanionController?
     private var menu: CompanionMenuController?
-    private var link: HerdrLink?
+    private var link: MultiplexerLink?
     #if DEBUG
     private var scriptedSignals: [DispatchSourceSignal] = []
     #endif
@@ -43,23 +43,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let herdr = HerdrConnection(transport: HerdrSocketTransport(), scheduler: TimerScheduler()) {
                 HerdrConnectionContext.resolve().socketPath
             }
-            herdr.onEvent = { [weak companion] event in
-                #if DEBUG
-                NSLog("Shepherd activity: \(event)")
-                #endif
-                companion?.apply(event)
+            let rex = RexConnection(transport: RexSocketTransport(), scheduler: TimerScheduler())
+            let sources: [MultiplexerSource] = [herdr, rex]
+            for source in sources {
+                source.onEvent = { [weak companion] event in
+                    #if DEBUG
+                    NSLog("Shepherd activity: \(event)")
+                    #endif
+                    companion?.apply(event)
+                }
             }
-            let link = HerdrLink(connection: herdr)
+            let link = MultiplexerLink(sources: sources) { HerdrConnectionContext.takeConnectRequest() }
             let menu = CompanionMenuController(
                 link: link,
                 avatars: avatars,
                 sparkles: sparkles,
-                avatarNames: Avatar.allCases.compactMap { avatar in library[avatar].map { (avatar, $0.name) } }
+                avatarNames: Avatar.allCases.compactMap { avatar in library[avatar].map { (avatar, $0.name) } },
+                loginItem: MainAppLoginItem()
             )
             menu.onShowReaction = { [weak companion] in companion?.show($0) }
             menu.onChooseAvatar = { [weak companion] in library[$0].map { companion?.use($0) } }
             companion.attach(menu.menu)
-            companion.navigate(through: HerdrNavigationHost(herdr: herdr, ghostty: GhosttyHost()))
+            companion.navigate(through: MultiplexerNavigationHost(sources: sources, terminals: SystemTerminalApps()))
             companion.show()
             #if DEBUG
             listenForScriptedControls()
@@ -106,7 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     #endif
 
     /// The test host must neither yield to a developer's running copy nor
-    /// talk to the real Herdr socket.
+    /// talk to a real multiplexer.
     private static var isRunningTests: Bool {
         ProcessInfo.processInfo.environment["XCTestSessionIdentifier"] != nil
     }

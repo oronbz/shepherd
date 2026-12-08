@@ -90,7 +90,7 @@ final class FakeHerdrTransport: HerdrTransport {
     func failSnapshot() {
         let request = requests.removeLast()
         precondition(request.method == "session.snapshot")
-        request.completion(.failure(HerdrTransportError.unreachable("gone")))
+        request.completion(.failure(UnixSocketError.unreachable("gone")))
     }
 }
 
@@ -123,4 +123,11 @@ final class ManualScheduler: DelayScheduler {
     }
 
     var pendingDelays: [TimeInterval] { queue.filter { !$0.isCancelled }.map { $0.due - now } }
+}
+
+extension SessionIdentity {
+    var herdrAgentSession: String? {
+        guard case .herdr(_, _, _, let agentSession) = detail else { return nil }
+        return agentSession
+    }
 }

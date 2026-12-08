@@ -44,8 +44,6 @@ One number names a release: the app's `MARKETING_VERSION` (every target in
 
    Pull any other checkout of the tap afterwards.
 
-5. Run the Homebrew checks in [manual verification](manual-verification.md).
-
 `herdr plugin install oronbz/shepherd/plugin` runs the plugin's build step,
 which installs or upgrades the cask, so users pick up a release once the tap
 is bumped. `brew install --cask oronbz/tap/shepherd` installs him into
