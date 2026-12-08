@@ -137,52 +137,38 @@ nonisolated enum HerdrClientProcesses {
     /// Oldest first: an attached client outlives any `herdr` CLI call that
     /// briefly runs in another Ghostty shell.
     static func hosted(by hostPID: pid_t) -> [Client] {
-        let processes = all()
-        let parents = Dictionary(processes.map { ($0.pid, $0.parent) }, uniquingKeysWith: { first, _ in first })
-        return processes
-            .filter { $0.name == "herdr" && $0.tty != nil && descends($0.pid, from: hostPID, parents: parents) }
-            .sorted { $0.startedAt < $1.startedAt }
+        let processes = LocalProcesses.all()
+        let parents = LocalProcesses.parentTable(processes)
+        return clients(in: processes)
+            .filter { LocalProcesses.ancestors(of: $0.pid, parents: parents).contains(hostPID) }
             .map { Client(pid: $0.pid, tty: $0.tty) }
     }
 
-    private struct Process {
-        let pid: pid_t
-        let parent: pid_t
-        let name: String
-        let tty: String?
-        let startedAt: TimeInterval
+    static func host(ghosttyPID: pid_t?, rexAppPID: pid_t?) -> HerdrClientHost? {
+        host(in: LocalProcesses.all(), ghosttyPID: ghosttyPID, rexAppPID: rexAppPID, bundleID: LocalProcesses.bundleID(of:))
     }
 
-    private static func descends(_ pid: pid_t, from ancestor: pid_t, parents: [pid_t: pid_t]) -> Bool {
-        var current = pid
-        var hops = 0
-        while let parent = parents[current], parent > 1, hops < 64 {
-            if parent == ancestor { return true }
-            current = parent
-            hops += 1
-        }
-        return false
-    }
-
-    private static func all() -> [Process] {
-        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_ALL, 0]
-        var size = 0
-        guard sysctl(&mib, 4, nil, &size, nil, 0) == 0, size > 0 else { return [] }
-        var buffer = [kinfo_proc](repeating: kinfo_proc(), count: size / MemoryLayout<kinfo_proc>.stride + 8)
-        size = buffer.count * MemoryLayout<kinfo_proc>.stride
-        guard sysctl(&mib, 4, &buffer, &size, nil, 0) == 0 else { return [] }
-        let count = size / MemoryLayout<kinfo_proc>.stride
-        return buffer.prefix(count).map { info in
-            let name = withUnsafeBytes(of: info.kp_proc.p_comm) { raw in
-                String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
+    // A Rex pane runs under the Rex server, a launchd job outside Rex.app.
+    static func host(
+        in processes: [LocalProcesses.Process], ghosttyPID: pid_t?, rexAppPID: pid_t?, bundleID: (pid_t) -> String?
+    ) -> HerdrClientHost? {
+        let parents = LocalProcesses.parentTable(processes)
+        var host: HerdrClientHost?
+        for client in clients(in: processes) {
+            for ancestor in LocalProcesses.ancestors(of: client.pid, parents: parents) {
+                if ancestor == ghosttyPID { return .ghostty }
+                if ancestor == rexAppPID || bundleID(ancestor) == RexApp.serverBundleID {
+                    host = .rex
+                    break
+                }
             }
-            let device = info.kp_eproc.e_tdev
-            let tty = device == dev_t(bitPattern: UInt32.max) ? nil : devname(device, mode_t(S_IFCHR)).map { "/dev/" + String(cString: $0) }
-            let started = info.kp_proc.p_starttime
-            return Process(
-                pid: info.kp_proc.p_pid, parent: info.kp_eproc.e_ppid, name: name, tty: tty,
-                startedAt: TimeInterval(started.tv_sec) + TimeInterval(started.tv_usec) / 1_000_000
-            )
         }
+        return host
+    }
+
+    private static func clients(in processes: [LocalProcesses.Process]) -> [LocalProcesses.Process] {
+        processes
+            .filter { $0.name == "herdr" && $0.tty != nil }
+            .sorted { $0.startedAt < $1.startedAt }
     }
 }

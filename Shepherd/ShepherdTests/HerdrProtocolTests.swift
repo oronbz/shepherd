@@ -15,11 +15,11 @@ struct HerdrProtocolTests {
         let sessions = try #require(response.result?.snapshot.sessions)
 
         #expect(sessions.map(\.status) == [.working, .needsYou, .ready, .uncertain])
-        #expect(sessions[0].identity == SessionIdentity(
+        #expect(sessions[0].identity == SessionIdentity.herdr(
             paneID: "w1:p1", terminalID: "term_a", workspaceID: "w1", tabID: "w1:t1",
             agent: "claude", agentSession: "sess-a"
         ))
-        #expect(sessions[1].identity.agentSession == nil)
+        #expect(sessions[1].identity.herdrAgentSession == nil)
     }
 
     @Test func aPaneWithoutAnAgentIsNotASession() throws {

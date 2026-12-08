@@ -54,6 +54,9 @@ struct HerdrConnectionTests {
     private let working = HerdrFixtures.agent(pane: "w1:p1", terminal: "term_a", status: "working", session: "sess-a", seq: 40)
     private let ready = HerdrFixtures.agent(pane: "w1:p1", terminal: "term_a", status: "idle", session: "sess-a", seq: 41)
     private let done = HerdrFixtures.agent(pane: "w1:p1", terminal: "term_a", status: "done", session: "sess-a", seq: 41)
+    private let claudePane = SessionIdentity.herdr(
+        paneID: "w1:p1", terminalID: "term_a", workspaceID: "w1", tabID: "w1:t1", agent: "claude", agentSession: "sess-a"
+    )
     private let codexWorking = HerdrFixtures.agent(pane: "w1:p2", terminal: "term_b", agent: "codex", status: "working", session: "sess-b", seq: 42)
 
     @Test func restsUntilTheSnapshotArrivesThenReflectsIt() throws {
@@ -266,7 +269,7 @@ struct HerdrConnectionTests {
         harness.settle(agents: [replacement])
 
         #expect(harness.animation == .idle)
-        #expect(harness.director.sessions.first?.identity.agentSession == "sess-new")
+        #expect(harness.director.sessions.first?.identity.herdrAgentSession == "sess-new")
     }
 
     @Test func aMovedPaneIsRelearnedFromTheSnapshot() throws {
@@ -290,11 +293,11 @@ struct HerdrConnectionTests {
         harness.armStatusSubscriptions()
         harness.settle(agents: [working])
 
-        try #require(harness.transport.liveLifecycle).close(HerdrTransportError.unreachable("server stopped"))
+        try #require(harness.transport.liveLifecycle).close(UnixSocketError.unreachable("server stopped"))
         #expect(harness.animation == .resting)
         #expect(harness.transport.subscriptions.allSatisfy { $0.isCancelled })
 
-        harness.scheduler.advance(by: HerdrConnection.initialRetryDelay)
+        harness.scheduler.advance(by: RetryBackoff.initialDelay)
         let lifecycle = try #require(harness.transport.liveLifecycle)
         lifecycle.acknowledge()
         harness.scheduler.advance(by: HerdrConnection.flushDelay)
@@ -308,10 +311,10 @@ struct HerdrConnectionTests {
         let harness = try Harness()
         harness.connection.start()
 
-        try #require(harness.transport.liveLifecycle).close(HerdrTransportError.unreachable("no socket"))
+        try #require(harness.transport.liveLifecycle).close(UnixSocketError.unreachable("no socket"))
         #expect(harness.transport.liveLifecycle == nil)
         harness.scheduler.advance(by: 1)
-        try #require(harness.transport.liveLifecycle).close(HerdrTransportError.unreachable("no socket"))
+        try #require(harness.transport.liveLifecycle).close(UnixSocketError.unreachable("no socket"))
         harness.scheduler.advance(by: 1.9)
         #expect(harness.transport.liveLifecycle == nil)
         harness.scheduler.advance(by: 0.1)
@@ -329,7 +332,7 @@ struct HerdrConnectionTests {
 
         harness.transport.failSnapshot()
         #expect(harness.events.isEmpty)
-        harness.scheduler.advance(by: HerdrConnection.initialRetryDelay)
+        harness.scheduler.advance(by: RetryBackoff.initialDelay)
         #expect(harness.transport.liveLifecycle != nil)
     }
 
@@ -380,7 +383,7 @@ struct HerdrConnectionTests {
         harness.connection.stop()
 
         #expect(harness.animation == .resting)
-        #expect(harness.events.last == .disconnected)
+        #expect(harness.events.last == .disconnected(.herdr))
         harness.scheduler.advance(by: 60)
 
         #expect(harness.transport.subscriptions.allSatisfy { $0.isCancelled })
@@ -401,7 +404,7 @@ struct HerdrConnectionTests {
         try harness.goLive(agents: [working])
         var outcomes: [Bool] = []
 
-        harness.connection.focusPane("w1:p1") { outcomes.append($0) }
+        harness.connection.focusPane(of: claudePane) { outcomes.append($0) }
 
         let request = try #require(harness.transport.requests.last)
         #expect(request.method == "pane.focus")
@@ -415,7 +418,7 @@ struct HerdrConnectionTests {
         try harness.goLive(agents: [working])
         var outcomes: [Bool] = []
 
-        harness.connection.focusPane("w1:p1") { outcomes.append($0) }
+        harness.connection.focusPane(of: claudePane) { outcomes.append($0) }
 
         let request = try #require(harness.transport.requests.last)
         harness.transport.answerLastRequest(with: HerdrFixtures.error(id: request.id, code: "pane_not_found", message: "pane w1:p1 not found"))
@@ -426,7 +429,7 @@ struct HerdrConnectionTests {
         let harness = try Harness()
         var outcomes: [Bool] = []
 
-        harness.connection.focusPane("w1:p1") { outcomes.append($0) }
+        harness.connection.focusPane(of: claudePane) { outcomes.append($0) }
 
         #expect(outcomes == [false])
         #expect(harness.transport.requests.isEmpty)
@@ -438,10 +441,10 @@ struct HerdrConnectionTests {
         harness.armStatusSubscriptions()
         harness.settle(agents: [working, codexWorking])
 
-        try #require(harness.transport.liveLifecycle).close(HerdrTransportError.unreachable("server stopped"))
+        try #require(harness.transport.liveLifecycle).close(UnixSocketError.unreachable("server stopped"))
         #expect(harness.animation == .resting)
 
-        harness.scheduler.advance(by: HerdrConnection.initialRetryDelay)
+        harness.scheduler.advance(by: RetryBackoff.initialDelay)
         let lifecycle = try #require(harness.transport.liveLifecycle)
         lifecycle.acknowledge()
         harness.scheduler.advance(by: HerdrConnection.flushDelay)
@@ -470,8 +473,8 @@ struct HerdrConnectionTests {
         let stale = try #require(harness.transport.statusSubscription(for: "w1:p1"))
         let staleLifecycle = try #require(harness.transport.liveLifecycle)
 
-        staleLifecycle.close(HerdrTransportError.unreachable("server stopped"))
-        harness.scheduler.advance(by: HerdrConnection.initialRetryDelay)
+        staleLifecycle.close(UnixSocketError.unreachable("server stopped"))
+        harness.scheduler.advance(by: RetryBackoff.initialDelay)
         try #require(harness.transport.liveLifecycle).acknowledge()
         harness.scheduler.advance(by: HerdrConnection.flushDelay)
         harness.transport.answerSnapshot(with: [working])

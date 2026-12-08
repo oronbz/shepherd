@@ -25,7 +25,6 @@ protocol HerdrTransport: AnyObject {
 
 enum HerdrTransportError: Error, Equatable {
     case closedWithoutResponse
-    case unreachable(String)
 }
 
 final class HerdrSocketTransport: HerdrTransport {
@@ -89,8 +88,8 @@ nonisolated final class HerdrLineStream: HerdrSubscriptionHandle, @unchecked Sen
 
     func start(sending line: Data) {
         do {
-            descriptor = try Self.connect(to: socketPath)
-            try Self.write(line, to: descriptor)
+            descriptor = try UnixSocket.connect(to: socketPath)
+            try UnixSocket.write(line, to: descriptor)
         } catch {
             return finish(error)
         }
@@ -115,7 +114,7 @@ nonisolated final class HerdrLineStream: HerdrSubscriptionHandle, @unchecked Sen
         } else if count == 0 {
             finish(nil)
         } else if errno != EAGAIN, errno != EINTR {
-            finish(Self.posixError())
+            finish(UnixSocket.posixError())
         }
     }
 
@@ -142,54 +141,5 @@ nonisolated final class HerdrLineStream: HerdrSubscriptionHandle, @unchecked Sen
         guard notify else { return }
         let onClose = onClose
         MainActor.assumeIsolated { onClose(error) }
-    }
-
-    private static func connect(to path: String) throws -> Int32 {
-        var address = sockaddr_un()
-        let bytes = Array(path.utf8)
-        let capacity = MemoryLayout.size(ofValue: address.sun_path)
-        guard bytes.count < capacity else { throw HerdrTransportError.unreachable("socket path too long") }
-        address.sun_family = sa_family_t(AF_UNIX)
-        address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
-        withUnsafeMutableBytes(of: &address.sun_path) { raw in
-            raw.copyBytes(from: bytes)
-            raw[bytes.count] = 0
-        }
-
-        let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
-        guard descriptor >= 0 else { throw posixError() }
-        var noSignal: Int32 = 1
-        setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &noSignal, socklen_t(MemoryLayout<Int32>.size))
-
-        let connected = withUnsafePointer(to: &address) { pointer in
-            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                Darwin.connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
-            }
-        }
-        guard connected == 0 else {
-            let error = posixError()
-            close(descriptor)
-            throw error
-        }
-        _ = fcntl(descriptor, F_SETFL, fcntl(descriptor, F_GETFL) | O_NONBLOCK)
-        return descriptor
-    }
-
-    private static func write(_ line: Data, to descriptor: Int32) throws {
-        try line.withUnsafeBytes { raw in
-            var sent = 0
-            while sent < raw.count {
-                let count = Darwin.write(descriptor, raw.baseAddress! + sent, raw.count - sent)
-                if count < 0 {
-                    if errno == EAGAIN || errno == EINTR { continue }
-                    throw posixError()
-                }
-                sent += count
-            }
-        }
-    }
-
-    private static func posixError() -> Error {
-        HerdrTransportError.unreachable(String(cString: strerror(errno)))
     }
 }

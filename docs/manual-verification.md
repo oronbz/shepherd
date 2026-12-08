@@ -8,6 +8,52 @@ Build and run from Xcode (scheme `Shepherd`, destination `My Mac`), or install
 with `tools/install.sh`. The app has no Dock icon and no menu-bar icon:
 Shepherd himself is the whole interface, and right-clicking him opens his menu.
 
+## A real Rex session (#17)
+
+Partly verified on 2026-12-08 with a dev build against Rex.app 1.0.1-preview.1
+and its server 1.0.2-preview.1 (control API revision 37). Quit the installed
+Shepherd first (one instance runs at a time) and run the dev build; reopen the
+installed one afterwards. Rex.app is running and Claude Code runs in a Rex
+pane.
+
+- [x] Sending a prompt makes him concentrate.
+- [x] When the response ends he hops once, then idles.
+- [x] Subagents starting and finishing add no hop or flicker; he hops once
+      when the main turn ends.
+- [x] A permission prompt or a question makes him wave, then hold the
+      questioning pose; answering it sends him back to concentrating.
+- [x] Exiting Claude Code mid-turn or a turn ending in an error never leaves
+      him stuck: he rests or hops like a finished turn.
+- [x] Choosing Disconnect and then Connect from his menu while the agent is
+      finished does not make him hop.
+- [x] An upgrade keeps a disconnect: with the previous release disconnected,
+      the new build shows Connect and rests.
+- [x] With Rex's Remote Control off (Rex Settings > General), switch Rex.app to
+      another workspace, then click him: Rex.app comes forward and the agent's
+      block is focused on the server, though Rex.app stays on the other
+      workspace.
+- [x] With Remote Control on, the same click lands Rex.app on the agent's
+      workspace with its window selected, also for a pane opened after he
+      connected.
+- [x] With no session to show and Rex running, clicking him brings Rex.app
+      forward.
+- [ ] Restarting the Rex server (`rex server stop`, then `rex server start`)
+      makes him rest, then show the current state within the backoff without
+      hopping; starting Rex after him is picked up on its own; quitting Rex
+      leaves Herdr's sessions driving him.
+- [ ] With Rex.app quit (its server still running), clicking him launches
+      Rex.app.
+- [ ] The Rex-only install (`brew install --cask oronbz/tap/shepherd`, no
+      Herdr) reacts to Rex agents.
+- [ ] Herdr alone behaves as before: he reacts to Herdr agents and a click
+      focuses the Herdr pane and raises Ghostty.
+- [ ] Herdr running inside a Rex pane: clicking him focuses the Herdr pane and
+      brings Rex.app forward (launching it if only its server runs); with
+      Herdr clients in both Ghostty and Rex, Ghostty is raised.
+- [ ] Open at Login (right-click him) adds him to System Settings > General >
+      Login Items & Extensions and starts him after logging in; choosing it
+      again removes him.
+
 ## Install through the Herdr plugin (#6)
 
 Verified by the owner on 2026-09-23 with v0.1.0, installing from the

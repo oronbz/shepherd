@@ -4,12 +4,11 @@ import Foundation
 /// backlog of recent events on every new subscription, so a subscription only
 /// counts as live once its ack is followed by a quiet flush period, and the
 /// snapshot taken after that is the baseline nothing celebrates from.
-final class HerdrConnection {
+final class HerdrConnection: MultiplexerSource {
     static let flushDelay: TimeInterval = 0.3
     static let reconcileDelay: TimeInterval = 1
-    static let initialRetryDelay: TimeInterval = 1
-    static let maxRetryDelay: TimeInterval = 30
 
+    let multiplexer = Multiplexer.herdr
     var onEvent: ((ActivityEvent) -> Void)?
 
     private let transport: HerdrTransport
@@ -22,7 +21,7 @@ final class HerdrConnection {
     private var known: [String: SessionRecord] = [:]
     private var live = false
     private var running = false
-    private var retryDelay = HerdrConnection.initialRetryDelay
+    private var backoff = RetryBackoff()
     private var pendingWork: [ScheduledWork] = []
     private var reconcileScheduled = false
     private var snapshotInFlight = false
@@ -38,7 +37,7 @@ final class HerdrConnection {
     func start() {
         guard !running else { return }
         running = true
-        retryDelay = Self.initialRetryDelay
+        backoff.reset()
         connect()
     }
 
@@ -61,7 +60,9 @@ final class HerdrConnection {
     /// Asks Herdr to focus one pane, switching its workspace and tab. Herdr
     /// validates the pane itself, so a closed pane answers `pane_not_found`
     /// rather than focusing anything else.
-    func focusPane(_ paneID: String, completion: @escaping (Bool) -> Void) {
+    func focusPane(of session: SessionIdentity, completion: @escaping (Bool) -> Void) {
+        guard session.multiplexer == multiplexer else { return completion(false) }
+        let paneID = session.paneID
         guard live, let path = currentPath else { return completion(false) }
         transport.request(HerdrRequest.focusPane(paneID: paneID).line(id: requestID()), socketPath: path) { result in
             let response = try? JSONDecoder().decode(HerdrResponse<HerdrPaneInfoResult>.self, from: try result.get())
@@ -125,8 +126,8 @@ final class HerdrConnection {
             let records = snapshot.sessions
             known = Dictionary(records.map { ($0.identity.paneID, $0) }, uniquingKeysWith: { _, last in last })
             live = true
-            retryDelay = Self.initialRetryDelay
-            onEvent?(.connected(records))
+            backoff.reset()
+            onEvent?(.connected(multiplexer, records))
             for paneID in known.keys { ensureStatusSubscription(for: paneID) }
         }
     }
@@ -144,7 +145,7 @@ final class HerdrConnection {
                 return scheduleReconcile()
             }
             known[paneID]?.status = status.sessionStatus
-            onEvent?(.statusChanged(paneID: paneID, status: status.sessionStatus))
+            onEvent?(.statusChanged(key(paneID), status: status.sessionStatus))
 
         case .agentDetected(let paneID, _, let released):
             if known[paneID] == nil {
@@ -170,7 +171,7 @@ final class HerdrConnection {
     private func forget(_ paneID: String) {
         statusSubscriptions.removeValue(forKey: paneID)?.cancel()
         guard known.removeValue(forKey: paneID) != nil else { return }
-        onEvent?(.sessionRemoved(paneID: paneID))
+        onEvent?(.sessionRemoved(key(paneID)))
     }
 
     private func ensureStatusSubscription(for paneID: String) {
@@ -226,7 +227,7 @@ final class HerdrConnection {
                     onEvent?(.sessionAppeared(record))
                 } else if existing.status != record.status {
                     known[paneID]?.status = record.status
-                    onEvent?(.statusChanged(paneID: paneID, status: record.status))
+                    onEvent?(.statusChanged(key(paneID), status: record.status))
                 }
             } else {
                 known[paneID] = record
@@ -239,15 +240,13 @@ final class HerdrConnection {
     private func fail() {
         guard running else { return }
         drop()
-        let delay = retryDelay
-        retryDelay = min(retryDelay * 2, Self.maxRetryDelay)
-        schedule(after: delay) { [weak self] in self?.connect() }
+        schedule(after: backoff.nextDelay()) { [weak self] in self?.connect() }
     }
 
     private func drop() {
         let wasLive = live
         tearDown()
-        if wasLive { onEvent?(.disconnected) }
+        if wasLive { onEvent?(.disconnected(multiplexer)) }
     }
 
     private func tearDown() {
@@ -278,6 +277,10 @@ final class HerdrConnection {
             return false
         }
         return response.error == nil && response.result?.type == "subscription_started"
+    }
+
+    private func key(_ paneID: String) -> SessionKey {
+        SessionKey(multiplexer: multiplexer, paneID: paneID)
     }
 
     private func requestID() -> String {

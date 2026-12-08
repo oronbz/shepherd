@@ -5,13 +5,14 @@ struct ActivityUpdate: Equatable {
     let finished: [SessionIdentity]
 }
 
-/// Aggregates the sessions Herdr reports into the one state Shepherd shows.
-/// Only a live working → ready transition of the same occupant counts as
-/// finishing; snapshots, reconnects and replacements set a new baseline.
+/// Aggregates the sessions every multiplexer reports into the one state
+/// Shepherd shows. Only a live working → ready transition of the same
+/// occupant counts as finishing; snapshots, reconnects and replacements set a
+/// new baseline.
 final class ActivityModel {
     private(set) var sessions: [SessionRecord] = []
-    private(set) var isConnected = false
-    private var lastChange: [String: Int] = [:]
+    private(set) var connected: Set<Multiplexer> = []
+    private var lastChange: [SessionKey: Int] = [:]
     private var sequence = 0
 
     func apply(_ event: ActivityEvent) -> ActivityUpdate {
@@ -19,41 +20,47 @@ final class ActivityModel {
         sequence += 1
 
         switch event {
-        case .connected(let records):
-            isConnected = true
-            sessions = records
-            lastChange = Dictionary(records.map { ($0.identity.paneID, sequence) }, uniquingKeysWith: { _, last in last })
+        case .connected(let multiplexer, let records):
+            connected.insert(multiplexer)
+            forgetSessions(of: multiplexer)
+            sessions.append(contentsOf: records)
+            for record in records { lastChange[record.identity.key] = sequence }
 
-        case .disconnected:
-            isConnected = false
-            sessions = []
-            lastChange = [:]
+        case .disconnected(let multiplexer):
+            connected.remove(multiplexer)
+            forgetSessions(of: multiplexer)
 
         case .sessionAppeared(let record):
-            sessions.removeAll { $0.identity.paneID == record.identity.paneID }
+            let key = record.identity.key
+            sessions.removeAll { $0.identity.key == key }
             sessions.append(record)
-            lastChange[record.identity.paneID] = sequence
+            lastChange[key] = sequence
 
-        case .statusChanged(let paneID, let status):
-            guard let index = sessions.firstIndex(where: { $0.identity.paneID == paneID }) else { break }
+        case .statusChanged(let key, let status):
+            guard let index = sessions.firstIndex(where: { $0.identity.key == key }) else { break }
             let previous = sessions[index].status
             guard previous != status else { break }
             sessions[index].status = status
-            lastChange[paneID] = sequence
+            lastChange[key] = sequence
             if previous == .working, status == .ready {
                 finished.append(sessions[index].identity)
             }
 
-        case .sessionRemoved(let paneID):
-            sessions.removeAll { $0.identity.paneID == paneID }
-            lastChange.removeValue(forKey: paneID)
+        case .sessionRemoved(let key):
+            sessions.removeAll { $0.identity.key == key }
+            lastChange.removeValue(forKey: key)
         }
 
         return ActivityUpdate(state: state, finished: finished)
     }
 
+    private func forgetSessions(of multiplexer: Multiplexer) {
+        sessions.removeAll { $0.identity.multiplexer == multiplexer }
+        lastChange = lastChange.filter { $0.key.multiplexer != multiplexer }
+    }
+
     var state: CompanionAnimation {
-        guard isConnected else { return .resting }
+        guard !connected.isEmpty else { return .resting }
         let statuses = sessions.map(\.status)
         if statuses.contains(.needsYou) { return .needsYou }
         if statuses.contains(.working) { return .working }
@@ -74,7 +81,7 @@ final class ActivityModel {
     /// so it is trusted here. A celebrated session that has since closed or
     /// changed occupant yields nil rather than the next best session.
     func navigationTarget(waiting: SessionIdentity?, celebrating: SessionIdentity?) -> SessionIdentity? {
-        guard isConnected else { return nil }
+        guard !connected.isEmpty else { return nil }
 
         if let waiting { return waiting }
         if let celebrating {
@@ -94,6 +101,6 @@ final class ActivityModel {
         case .ready: 1
         case .uncertain: 0
         }
-        return (lastChange[record.identity.paneID] ?? 0, liveliness)
+        return (lastChange[record.identity.key] ?? 0, liveliness)
     }
 }

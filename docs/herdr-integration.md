@@ -6,6 +6,8 @@ terminal screens and never touches Claude Code hooks or configuration.
 
 Verified against Herdr 0.8.2, socket protocol 20, on 2026-09-11.
 
+Rex sessions feed the same character; see [Rex integration](rex-integration.md).
+
 ## Pieces
 
 - `plugin/` is the Herdr plugin. Its startup hook and its `Connect Shepherd`
@@ -36,8 +38,8 @@ Verified against Herdr 0.8.2, socket protocol 20, on 2026-09-11.
   state, the director that decides what Shepherd shows, and the click navigator
   that turns an intentional click into one navigation request.
 - `Shepherd/Navigation/` is the native side of a click: Herdr's `pane.focus`
-  for the exact pane, then Ghostty's AppleScript `focus` for the terminal that
-  hosts the Herdr client.
+  for the exact pane, then the app hosting the Herdr client: Ghostty's
+  AppleScript `focus` for its exact terminal, or Rex.app brought forward.
 
 `tools/install.sh` builds the app, copies it to `~/Applications`, links the
 plugin and writes the app's path into `$(herdr plugin config-dir shepherd)/app-path`,
@@ -53,22 +55,26 @@ through that last resort.
 Shepherd's right-click menu is his whole interface: hide/show was dropped in
 issue 02 (a hidden avatar has nothing to right-click), so presence is quit.
 
-- **Disconnect from Herdr / Connect to Herdr.** Disconnecting stops watching
-  Herdr at once, puts him to rest and cancels retry; the choice is stored in
-  his preferences (`herdrConnectionEnabled`) and survives relaunches and the
-  plugin's startup hook, which only refreshes a connection the owner still
-  wants. Connecting again, from the menu or through the plugin's `Connect
+- **Disconnect / Connect.** Disconnecting stops watching every multiplexer at
+  once, puts him to rest and cancels retry; the choice is stored in his
+  preferences (`connectionEnabled`, seeded once from the older
+  `herdrConnectionEnabled`) and survives relaunches and the plugin's startup
+  hook, which only refreshes connections the owner still wants. Connecting again, from the menu or through the plugin's `Connect
   Shepherd` action (which `tools/install.sh` also uses to start him), reads a
   fresh snapshot: current activity is shown and nothing that happened while
-  disconnected is celebrated. `HerdrLink` holds this rule.
+  disconnected is celebrated. `MultiplexerLink` holds this rule.
 - **Quit Shepherd.** Stops the app. Nothing relaunches it: the plugin's hook is
   a one-shot `open`, there is no launch agent, and retry lives inside the
   process that just ended. The next Herdr session or the Connect action
   starts him again.
 
-He has no launch-at-login option: he only reacts to sessions in Herdr, and the
-plugin's startup hook and `Connect Shepherd` action already start him when
-there is something to watch.
+- **Open at Login.** Off by default. Turning it on registers him as the main
+  app's login item through `SMAppService`; turning it off unregisters him. The
+  checkmark reads the system's registration each time the menu opens, so
+  changes made in System Settings show up. When macOS wants the user's
+  approval the item reads "Open at Login (Needs Approval)", stays unchecked,
+  and choosing it opens Login Items settings. Rex has no plugin startup hook,
+  so this is how Rex-only users get him at login.
 
 ## Translation
 
@@ -106,16 +112,22 @@ sessions Herdr currently reports:
 Navigation is two separate effects. Herdr's `pane.focus` selects the exact
 pane, switching workspace and tab; Herdr validates the pane itself and answers
 `pane_not_found` for a closed one, so nothing else is ever focused in its
-place. Then Ghostty brings its terminal forward: the Herdr client is a `herdr`
-process with a controlling tty whose ancestry reaches the Ghostty app process,
-and Ghostty's AppleScript dictionary exposes each terminal's foreground `pid`
-and `tty`, so the matching terminal is focused by its stable id.
+place. Then the app hosting the Herdr client comes forward. The Herdr client
+is a `herdr` process with a controlling tty, and its ancestry names the host.
+Under the Ghostty app process, Ghostty's AppleScript dictionary exposes each
+terminal's foreground `pid` and `tty`, so the matching terminal is focused by
+its stable id. A Rex pane runs under the Rex server (bundle id
+`com.superlogical.rex.server`), a launchd job outside Rex.app, so a client
+descending from it or from Rex.app brings Rex.app forward, launching it when
+only the server is running; the exact Rex block is not selected. When both
+hold a client, Ghostty wins.
 
 Fallbacks are quiet. A vanished or replaced target, a `pane_not_found`, or a
 click with no session at all activates the known host instead. Without
 Automation permission for Ghostty, Shepherd activates the app without picking
 a terminal, and remembers the refusal for the rest of the run so macOS is not
-asked twice. With no Herdr client inside Ghostty at all, he plays his happy
+asked twice. With no Herdr client inside Ghostty or Rex at all, a click with no
+session raises Rex.app if Rex is running; otherwise he plays his happy
 reaction once and does nothing else: no popup, no panel.
 
 The usage string macOS shows on the first permission prompt is
@@ -176,7 +188,7 @@ are ignored.
   the screen, which he does not do.
 - Several Herdr servers, remote or detached clients: sessions are read from
   the one socket the plugin names, and navigation is only for panes of that
-  server inside a local Ghostty.
+  server inside a local Ghostty or Rex.
 - A status change that happens inside the 300 ms arming window of a fresh
   subscription is caught by the reconcile snapshot about a second later.
 - A status event naming a different agent than the pane's known occupant is
@@ -186,8 +198,8 @@ are ignored.
   baseline, which can swallow one hop but never adds a false one.
 - One Herdr server at a time. A plugin activation from a different named
   session moves Shepherd to that socket.
-- Host activation finds the Herdr client by process ancestry under Ghostty.
-  Several clients in Ghostty (for example a named session next to the default
+- Host activation finds the Herdr client by process ancestry under Ghostty or
+  Rex. Several clients (for example a named session next to the default
   one) are not told apart by socket; the first match wins. Remote and detached
   clients, and Herdr hosted by another terminal app, fall back to the playful
   reaction.

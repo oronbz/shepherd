@@ -1,14 +1,15 @@
 import Foundation
 
-/// Herdr's inner pane focus and the host terminal's activation are separate
-/// operations with separate failure modes, so they are requested separately.
+/// A multiplexer's inner pane focus and the activation of the app hosting it
+/// are separate operations with separate failure modes, so they are
+/// requested separately.
 protocol NavigationHost: AnyObject {
-    func focusPane(_ paneID: String, completion: @escaping (Bool) -> Void)
-    func activateTerminal(completion: @escaping (Bool) -> Void)
+    func focusPane(of session: SessionIdentity, completion: @escaping (Bool) -> Void)
+    func activateTerminal(for session: SessionIdentity?, completion: @escaping (Bool) -> Void)
 }
 
 enum NavigationOutcome: Equatable {
-    case focusedPane(String)
+    case focusedPane(SessionKey)
     case activatedHost
     case unavailable
 }
@@ -28,19 +29,19 @@ final class ClickNavigator {
     func click(at now: TimeInterval) {
         guard !navigating else { return }
         navigating = true
-        guard let target = director.clickTarget(at: now) else { return activateHost(at: now) }
+        guard let target = director.clickTarget(at: now) else { return activateHost(for: nil, at: now) }
 
-        host.focusPane(target.paneID) { [weak self] focused in
+        host.focusPane(of: target) { [weak self] focused in
             guard let self else { return }
-            guard focused else { return activateHost(at: now) }
-            host.activateTerminal { [weak self] _ in
-                self?.finish(.focusedPane(target.paneID))
+            guard focused else { return activateHost(for: target, at: now) }
+            host.activateTerminal(for: target) { [weak self] _ in
+                self?.finish(.focusedPane(target.key))
             }
         }
     }
 
-    private func activateHost(at now: TimeInterval) {
-        host.activateTerminal { [weak self] activated in
+    private func activateHost(for target: SessionIdentity?, at now: TimeInterval) {
+        host.activateTerminal(for: target) { [weak self] activated in
             guard let self else { return }
             if !activated { director.reactPlayfully(at: now) }
             finish(activated ? .activatedHost : .unavailable)
